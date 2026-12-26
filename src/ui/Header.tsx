@@ -7,6 +7,7 @@ import {
   canUndo,
   importImageFile,
   loadDemo,
+  loadTemplate,
   openProjectFile,
   redo,
   saveProject,
@@ -127,6 +128,18 @@ export function Header() {
               <MenuItem title="Lutador de jogo de luta" onClick={() => {
                 setMenu(null);
                 loadDemo("fight");
+              }} />
+              <MenuItem title="Branco" onClick={() => {
+                setMenu(null);
+                void loadTemplate("blank");
+              }} />
+              <MenuItem title="Personagem" onClick={() => {
+                setMenu(null);
+                void loadTemplate("character");
+              }} />
+              <MenuItem title="Personagem rigado" onClick={() => {
+                setMenu(null);
+                void loadTemplate("rigged-character");
               }} />
             </div>
           </>

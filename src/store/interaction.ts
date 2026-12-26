@@ -21,7 +21,7 @@ import {
 import { buildLayerMatrices, type EditMode } from "../model/renderPlan";
 import { cloneCanvas, createCanvas, ctx2d } from "../render/raster";
 import type { SceneDraft } from "../render/render";
-import { getState, pushHistory, scheduleAutoSave, setColor, toast, touch } from "./store";
+import { getState, pushHistory, scheduleAutoSave, setColor, setTool, toast, touch } from "./store";
 
 interface StrokeGesture {
   kind: "stroke";
@@ -913,8 +913,11 @@ function colorPickAt(p: Vec2): void {
   const x = Math.max(0, Math.min(doc.width - 1, Math.round(p.x)));
   const y = Math.max(0, Math.min(doc.height - 1, Math.round(p.y)));
   const data = ctx2d(src).getImageData(x, y, 1, 1).data;
-  const hex = `#${((data[0] << 16) | (data[1] << 8) | data[2]).toString(16).padStart(6, "0")}`;
-  setColor(data[3] === 255 ? hex : `rgba(${data[0]},${data[1]},${data[2]},${(data[3] / 255).toFixed(2)})`);
+  const color = data[3] === 255
+    ? `#${((data[0] << 16) | (data[1] << 8) | data[2]).toString(16).padStart(6, "0")}`
+    : `rgba(${data[0]},${data[1]},${data[2]},${(data[3] / 255).toFixed(2)})`;
+  setColor(color);
+  toast(`Cor amostrada: ${color}`);
 }
 
 function magicWandAt(p: Vec2): void {
@@ -931,6 +934,7 @@ function magicWandAt(p: Vec2): void {
   const region = connectedRegion(ctx2d(src).getImageData(0, 0, doc.width, doc.height).data, doc.width, doc.height, x, y, 40);
   if (region.maxX < 0) {
     st.selection = null;
+    toast("Varinha mágica: nenhuma região similar encontrada.", "warn");
   } else {
     st.selection = {
       x: region.minX,
@@ -938,6 +942,11 @@ function magicWandAt(p: Vec2): void {
       w: region.maxX - region.minX + 1,
       h: region.maxY - region.minY + 1,
     };
+    toast(`Região selecionada: ${region.indices.length} px (${st.selection.w}×${st.selection.h}).`);
   }
   touch();
+  // A varinha mágica é de uso único: sai do modo automaticamente para não ficar "grudada"
+  // esperando outro clique. Isso também resolve o fato de Ctrl+Z não "tirar" a varinha,
+  // pois não há nada no histórico para desfazer.
+  setTool("select");
 }

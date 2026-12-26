@@ -52,6 +52,16 @@ import {
   type RasterMap,
 } from "../render/raster";
 import { renderFrameToCanvas, renderSheetToCanvas } from "../render/render";
+import blankTemplate from "../templates/blank.cflow.json";
+import characterTemplate from "../templates/character.cflow.json";
+import riggedCharacterTemplate from "../templates/rigged-character.cflow.json";
+
+/** Templates prontos para carregar a partir de `src/templates/`. */
+const TEMPLATES: Record<string, ProjectFile> = {
+  blank: blankTemplate as ProjectFile,
+  character: characterTemplate as ProjectFile,
+  "rigged-character": riggedCharacterTemplate as ProjectFile,
+};
 
 export type ExportKind = "png" | "sheet" | "sequence" | "godot";
 
@@ -666,6 +676,29 @@ export function loadDemo(variant: DemoVariant): void {
         ? "Exemplo carregado: pressione Reproduzir na linha do tempo."
         : "Peças soltas em uma única camada: use a Seleção (S) para separar cada parte.",
   );
+}
+
+/** Carrega um template salvo em `src/templates/<name>.cflow.json` e o torna o documento atual. */
+export async function loadTemplate(name: string): Promise<void> {
+  clearAutoSave();
+  const raw = TEMPLATES[name];
+  if (!raw || raw.format !== PROJECT_FORMAT) {
+    toast(`Template não encontrado: ${name}`, "warn");
+    return;
+  }
+  const doc = normalizeDoc(raw.doc);
+  if (!doc) {
+    toast("Template inválido: não foi possível ler o documento.", "warn");
+    return;
+  }
+  const rasters: RasterMap = new Map();
+  for (const id of D.collectRasterIds(doc)) {
+    if (!rasters.has(id)) rasters.set(id, createCanvas(doc.width, doc.height));
+  }
+  const startStep: StepId =
+    doc.bones.length > 0 ? "anim" : doc.anim.tracks.length > 0 ? "anim" : doc.layers.length > 1 ? "layers" : "art";
+  resetForProject(doc, rasters, startStep, 0);
+  toast(`Template “${doc.name}” carregado: ${doc.layers.length} camadas, ${doc.bones.length} ossos.`);
 }
 
 /** Coleta os rasters do documento atual no formato `SavedRaster` (PNG como dataURL). */
