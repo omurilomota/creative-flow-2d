@@ -116,7 +116,7 @@ export interface ScenePivotView {
 }
 
 export interface SceneDraft {
-  kind: "bone" | "select";
+  kind: "bone" | "select" | "circle" | "rect" | "line";
   a: Vec2;
   b: Vec2;
 }
@@ -152,14 +152,141 @@ function checkerPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
   return pat;
 }
 
-export function drawScene(ctx: CanvasRenderingContext2D, p: SceneParams): void {
+/* ----------------------------------------------------------- frame cache */
+
+/**
+ * requestAnimationFrame com fallback síncrono para ambientes sem janela.
+ */
+function rAF(cb: () => void): number {
+  if (typeof requestAnimationFrame === "function") return requestAnimationFrame(cb);
+  setTimeout(cb, 0);
+  return -1;
+}
+
+/**
+ * Estado do último frame desenhado. Usado pelo cache de frame: se a entrada
+ * (doc, tamanho, quadro, vista, seleção, rascunho, ossos, pivôs) e os
+ * elementos canvas de cada raster não mudaram, o redesenho é pulado.
+ *
+ * Nota importante: a store troca o elemento canvas de um raster a cada traço
+ * de pincel (cloneCanvas + rasters.set). Por isso comparar apenas layerId/
+ * matrix do plano NÃO detectaria um traço novo; rastreamos a identidade do
+ * canvas por rasterId.
+ */
+interface FrameState {
+  contentSig: string;
+  viewSig: string;
+  overlaySig: string;
+  canvasById: Map<string, HTMLCanvasElement>;
+  forceFull: boolean;
+  initialized: boolean;
+}
+
+const state: FrameState = {
+  contentSig: "",
+  viewSig: "",
+  overlaySig: "",
+  canvasById: new Map(),
+  forceFull: true,
+  initialized: false,
+};
+
+let rafId = -1;
+let pending: { ctx: CanvasRenderingContext2D; p: SceneParams } | null = null;
+
+function canvasRefsSnapshot(p: SceneParams): Map<string, HTMLCanvasElement> {
+  const out = new Map<string, HTMLCanvasElement>();
+  for (const op of [...p.plan.ops, ...p.plan.ghosts]) {
+    const c = p.rasters.get(op.rasterId);
+    if (c) out.set(op.rasterId, c);
+  }
+  return out;
+}
+
+function canvasRefsChanged(p: SceneParams): boolean {
+  const cur = canvasRefsSnapshot(p);
+  const prev = state.canvasById;
+  if (cur.size !== prev.size) return true;
+  for (const [id, c] of cur) {
+    if (prev.get(id) !== c) return true;
+  }
+  return false;
+}
+
+function matrixSig(m: Mat): string {
+  return `${m[0]},${m[1]},${m[2]},${m[3]},${m[4]},${m[5]}`;
+}
+
+function contentSignature(p: SceneParams): string {
+  const { doc, plan } = p;
+  const parts: string[] = [String(doc.width), String(doc.height), String(plan.frame)];
+  for (const op of plan.ops) {
+    parts.push(op.layerId, op.rasterId, String(op.cel), matrixSig(op.matrix));
+  }
+  parts.push("|");
+  for (const op of plan.ghosts) {
+    parts.push(op.layerId, op.rasterId, String(op.cel), matrixSig(op.matrix));
+  }
+  return parts.join(";");
+}
+
+function viewSignature(p: SceneParams): string {
+  const { view, dpr, cssW, cssH } = p;
+  return `${view.zoom}|${view.panX}|${view.panY}|${dpr}|${cssW}|${cssH}`;
+}
+
+function overlaySignature(p: SceneParams): string {
+  const { selection, draft, bones, pivots } = p;
+  const parts: string[] = [];
+  parts.push(
+    selection ? `${selection.x},${selection.y},${selection.w},${selection.h}` : "null",
+  );
+  parts.push(
+    draft ? `${draft.kind},${draft.a.x},${draft.a.y},${draft.b.x},${draft.b.y}` : "draft:null",
+  );
+  for (const b of bones) {
+    parts.push(b.bone.id, String(b.selected), String(b.hovered ?? false), matrixSig(b.world));
+  }
+  for (const pv of pivots) {
+    parts.push(pv.layerId, String(pv.active), String(pv.docPoint.x), String(pv.docPoint.y));
+  }
+  return parts.join(";");
+}
+
+/**
+ * Retorna `true` se o frame `p` exigir um redesenho em relação ao último
+ * frame renderizado. Consulta pura; não muta o estado do cache.
+ */
+export function shouldRedraw(p: SceneParams): boolean {
+  if (!state.initialized) return true;
+  return (
+    contentSignature(p) !== state.contentSig ||
+    canvasRefsChanged(p) ||
+    viewSignature(p) !== state.viewSig ||
+    overlaySignature(p) !== state.overlaySig ||
+    state.forceFull
+  );
+}
+
+/** Força um redesenho completo no próximo frame (útil após redimensionar). */
+export function markFullRedraw(): void {
+  state.forceFull = true;
+}
+
+/* -------------------------------------------------------------- scene */
+
+/**
+ * Desenha a cena completa (fundo, grade, conteúdo e overlays). Equivalente ao
+ * comportamento original de `drawScene`, separado para ser reutilizado tanto
+ * pelo redesenho completo quanto pelo cache de frame.
+ */
+function drawSceneFull(ctx: CanvasRenderingContext2D, p: SceneParams): void {
   const { doc, view, dpr, cssW, cssH } = p;
   const zoom = view.zoom;
   const rx = view.panX;
   const ry = view.panY;
   const rw = doc.width * zoom;
   const rh = doc.height * zoom;
-  const S = (pt: Vec2): Vec2 => ({ x: rx + pt.x * zoom, y: ry + pt.y * zoom });
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cssW, cssH);
@@ -191,6 +318,19 @@ export function drawScene(ctx: CanvasRenderingContext2D, p: SceneParams): void {
   }
   drawOps(ctx, p.plan.ops, p.rasters);
   ctx.restore();
+
+  drawOverlays(ctx, p);
+}
+
+/** Desenha apenas as camadas de sobreposição (frame, crosshair, seleção, pivôs, ossos, rascunho). */
+function drawOverlays(ctx: CanvasRenderingContext2D, p: SceneParams): void {
+  const { doc, view, dpr, cssW, cssH } = p;
+  const zoom = view.zoom;
+  const rx = view.panX;
+  const ry = view.panY;
+  const rw = doc.width * zoom;
+  const rh = doc.height * zoom;
+  const S = (pt: Vec2): Vec2 => ({ x: rx + pt.x * zoom, y: ry + pt.y * zoom });
 
   // Artboard frame
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -314,7 +454,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, p: SceneParams): void {
       const h = Math.abs(b.y - a.y);
       ctx.fillRect(x, y, w, h);
       ctx.strokeRect(x + 0.5, y + 0.5, w, h);
-    } else {
+    } else if (p.draft.kind === "bone") {
       ctx.strokeStyle = "#f97316";
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
@@ -328,7 +468,106 @@ export function drawScene(ctx: CanvasRenderingContext2D, p: SceneParams): void {
       ctx.beginPath();
       ctx.arc(b.x, b.y, 3.5, 0, TAU);
       ctx.fill();
+    } else {
+      // Pré-visualização de círculo/elipse, retângulo ou linha (arrasto de 2 pontos).
+      ctx.strokeStyle = "#f97316";
+      const x = Math.min(a.x, b.x);
+      const y = Math.min(a.y, b.y);
+      const w = Math.abs(b.x - a.x);
+      const h = Math.abs(b.y - a.y);
+      ctx.beginPath();
+      if (p.draft.kind === "line") {
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+      } else if (p.draft.kind === "rect") {
+        ctx.rect(x, y, w, h);
+      } else {
+        // circle: elipse inscrita na caixa delimitadora do arrasto.
+        const cx = x + w / 2;
+        const cy = y + h / 2;
+        ctx.ellipse(cx, cy, Math.max(w / 2, 0.5), Math.max(h / 2, 0.5), 0, 0, TAU);
+      }
+      ctx.stroke();
     }
     ctx.restore();
   }
+}
+
+/**
+ * Desenha apenas os overlays sobre o frame já presente no canvas. Usado quando
+ * o conteúdo (rasters/plano/vista) não mudou, apenas elementos de UI como
+ * seleção, rascunho, ossos ou pivôs. Evita o custo do clearRect + redesenho
+ * de todo o conteúdo (especialmente relevante em documentos 2048×2048).
+ */
+function drawOverlaysOnly(ctx: CanvasRenderingContext2D, p: SceneParams): void {
+  ctx.setTransform(p.dpr, 0, 0, p.dpr, 0, 0);
+  drawOverlays(ctx, p);
+}
+
+/**
+ * Ponto de entrada da cena. Mesma assinatura do `drawScene` original, mas com:
+ * 1. Cache de frame: se nada mudou, não desenha nada.
+ * 2. Overlay-only: se só a seleção/rascunho/ossos/pivôs mudaram, redesenha
+ *    apenas isso (dirty rectangle leve sobre o conteúdo já pintado).
+ * 3. Throttle por requestAnimationFrame: no máximo ~60 fps, mesmo que touch()
+ *    seja chamado mais rápido (arrasto rápido do mouse).
+ */
+export function drawScene(ctx: CanvasRenderingContext2D, p: SceneParams): void {
+  // Primeiro frame desenha síncrono para não deixar a tela em branco no load.
+  if (!state.initialized) {
+    state.initialized = true;
+    drawSceneFull(ctx, p);
+    state.contentSig = contentSignature(p);
+    state.viewSig = viewSignature(p);
+    state.overlaySig = overlaySignature(p);
+    state.canvasById = canvasRefsSnapshot(p);
+    state.forceFull = false;
+    return;
+  }
+
+  // Coalescência via requestAnimationFrame: guarda os parâmetros mais recentes
+  // e dispara um único frame. Chamadas repetidas entre frames são ignoradas.
+  pending = { ctx, p };
+  if (rafId !== -1) return;
+  rafId = rAF(() => {
+    rafId = -1;
+    const cur = pending;
+    pending = null;
+    if (!cur) return;
+    drawSceneNow(cur.ctx, cur.p);
+  });
+}
+
+function drawSceneNow(ctx: CanvasRenderingContext2D, p: SceneParams): void {
+  const contentSig = contentSignature(p);
+  const viewSig = viewSignature(p);
+  const overlaySig = overlaySignature(p);
+  const rastersChanged = canvasRefsChanged(p);
+
+  const force = state.forceFull;
+  state.forceFull = false;
+
+  const contentChanged = contentSig !== state.contentSig || rastersChanged;
+  const viewChanged = viewSig !== state.viewSig;
+
+  const nothingChanged =
+    !contentChanged && !viewChanged && overlaySig === state.overlaySig && !force;
+
+  if (nothingChanged) {
+    // Nada mudou: mantém o frame atual na tela.
+    return;
+  }
+
+  if (contentChanged || viewChanged) {
+    // Redesenho completo (clearRect + fundo + conteúdo + overlays).
+    drawSceneFull(ctx, p);
+  } else {
+    // Só os overlays mudaram: redesenha apenas eles sobre o conteúdo existente.
+    drawOverlaysOnly(ctx, p);
+  }
+
+  state.contentSig = contentSig;
+  state.viewSig = viewSig;
+  state.overlaySig = overlaySig;
+  state.canvasById = canvasRefsSnapshot(p);
 }

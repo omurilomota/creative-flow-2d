@@ -204,6 +204,91 @@ export function buildZip(entries: ZipEntry[]): Uint8Array<ArrayBuffer> {
   return out;
 }
 
+/* ------------------------------------------------------------------ ZIP reader */
+
+const SIG_LOCAL = 0x04034b50;
+const SIG_CENTRAL = 0x02014b50;
+const SIG_EOCD = 0x06054b50;
+const METHOD_STORED = 0;
+
+/** Encontra o registro EOCD (final do ZIP) escaneando a cauda do arquivo. */
+function findEocd(view: DataView): number | null {
+  const maxComment = 65535;
+  const start = Math.max(0, view.byteLength - maxComment - 22);
+  for (let i = view.byteLength - 22; i >= start; i--) {
+    if (view.getUint32(i, true) === SIG_EOCD) return i;
+  }
+  return null;
+}
+
+/** Lê o conteúdo armazenado (sem compressão) de uma entrada a partir do cabeçalho local. */
+function readLocalData(buffer: ArrayBuffer, localOffset: number, method: number, compSize: number): Uint8Array {
+  const view = new DataView(buffer);
+  let off = localOffset;
+  if (view.getUint32(off, true) !== SIG_LOCAL) throw new Error("Cabeçalho local de ZIP inválido.");
+  off += 4; // signature
+  off += 2; // version needed
+  off += 2; // flags
+  off += 2; // method
+  off += 2; // time
+  off += 2; // date
+  off += 4; // crc
+  off += 4; // compressed size
+  off += 4; // uncompressed size
+  const nameLen = view.getUint16(off, true);
+  off += 2;
+  const extraLen = view.getUint16(off, true);
+  off += 2;
+  off += nameLen + extraLen;
+  if (method !== METHOD_STORED) throw new Error(`Método de compactação ${method} não suportado.`);
+  return new Uint8Array(buffer.slice(off, off + compSize));
+}
+
+/**
+ * Lê um ZIP store-only (produzido por `buildZip`) e devolve um mapa nome → dados.
+ * Lê apenas o diretório central e extrai os dados das entradas, o que permite
+ * leitura parcial do arquivo (só as entradas necessárias precisam ser decodadas).
+ */
+export function readZipEntries(buffer: ArrayBuffer): Map<string, Uint8Array> {
+  const view = new DataView(buffer);
+  const eocd = findEocd(view);
+  if (eocd === null) throw new Error("ZIP inválido: não encontrou o registro final (EOCD).");
+  const cdSize = view.getUint32(eocd + 12, true);
+  const cdOffset = view.getUint32(eocd + 16, true);
+  const entries = new Map<string, Uint8Array>();
+  let off = cdOffset;
+  const end = cdOffset + cdSize;
+  while (off + 46 <= end) {
+    if (view.getUint32(off, true) !== SIG_CENTRAL) break;
+    off += 4; // signature
+    off += 2; // version made by
+    off += 2; // version needed
+    off += 2; // flags
+    const method = view.getUint16(off, true);
+    off += 2;
+    off += 2; // time
+    off += 2; // date
+    off += 4; // crc
+    const compSize = view.getUint32(off, true);
+    off += 4;
+    off += 4; // uncompressed size
+    const nameLen = view.getUint16(off, true);
+    off += 2;
+    const extraLen = view.getUint16(off, true);
+    off += 2;
+    off += 2; // comment length
+    off += 2; // disk start
+    off += 2; // internal attributes
+    off += 4; // external attributes
+    const localOffset = view.getUint32(off, true);
+    off += 4;
+    const name = new TextDecoder().decode(new Uint8Array(buffer, off, nameLen));
+    off += nameLen + extraLen;
+    entries.set(name, readLocalData(buffer, localOffset, method, compSize));
+  }
+  return entries;
+}
+
 /* -------------------------------------------------------------- naming */
 
 export function sanitizeBaseName(name: string): string {

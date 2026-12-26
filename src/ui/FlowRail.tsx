@@ -87,8 +87,8 @@ export function FlowRail() {
           value={app.mode}
           onChange={(m) => setMode(m)}
           options={[
-            { value: "rest", label: "Repouso", title: "Pose de descanso: arte 1:1, ossos na posição original" },
-            { value: "anim", label: "Animação", title: "Quadro atual: ossos e partes na pose animada" },
+            { value: "rest", label: "Repouso", title: "Repouso = editar a arte e posicionar os ossos na pose de descanso" },
+            { value: "anim", label: "Animação", title: "Animação = criar poses por quadro, girando os ossos no playhead" },
           ]}
         />
       </div>

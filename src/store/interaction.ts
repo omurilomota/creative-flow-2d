@@ -3,7 +3,7 @@
  * bone creation/rotation/translation and pivot dragging.
  * All coordinates are document pixels (already converted from screen space).
  */
-import type { Doc, Pose, Vec2 } from "../model/types";
+import type { Doc, Layer, Pose, Vec2 } from "../model/types";
 import { ZERO_POSE } from "../model/types";
 import * as D from "../model/document";
 import {
@@ -21,7 +21,7 @@ import {
 import { buildLayerMatrices, type EditMode } from "../model/renderPlan";
 import { cloneCanvas, createCanvas, ctx2d } from "../render/raster";
 import type { SceneDraft } from "../render/render";
-import { getState, pushHistory, scheduleAutoSave, toast, touch } from "./store";
+import { getState, pushHistory, scheduleAutoSave, setColor, toast, touch } from "./store";
 
 interface StrokeGesture {
   kind: "stroke";
@@ -69,7 +69,20 @@ interface PivotGesture {
   activated: boolean;
 }
 
-type Gesture = StrokeGesture | SelectGesture | BoneCreateGesture | BoneDragGesture | PivotGesture;
+interface ShapeGesture {
+  kind: "shape";
+  tool: "circle" | "rect" | "line";
+  start: Vec2;
+  current: Vec2;
+}
+
+type Gesture =
+  | StrokeGesture
+  | SelectGesture
+  | BoneCreateGesture
+  | BoneDragGesture
+  | PivotGesture
+  | ShapeGesture;
 
 let g: Gesture | null = null;
 
@@ -81,6 +94,7 @@ export function getDraft(): SceneDraft | null {
   if (!g) return null;
   if (g.kind === "select") return { kind: "select", a: g.anchor, b: g.current };
   if (g.kind === "bone-create") return { kind: "bone", a: g.start, b: g.current };
+  if (g.kind === "shape") return { kind: g.tool, a: g.start, b: g.current };
   return null;
 }
 
@@ -102,6 +116,20 @@ export function beginToolGesture(p: Vec2): void {
       break;
     case "pivot":
       beginPivot(p);
+      break;
+    case "circle":
+    case "rect":
+    case "line":
+      beginShape(st.tool, p);
+      break;
+    case "floodFill":
+      floodFillAt(p);
+      break;
+    case "colorPicker":
+      colorPickAt(p);
+      break;
+    case "magicWand":
+      magicWandAt(p);
       break;
     default:
       g = null;
@@ -129,6 +157,10 @@ export function moveToolGesture(p: Vec2): void {
     case "pivot-drag":
       movePivotDrag(g, p);
       break;
+    case "shape":
+      g.current = p;
+      touch();
+      break;
   }
 }
 
@@ -136,6 +168,7 @@ export function endToolGesture(): void {
   if (!g) return;
   if (g.kind === "select") finishSelect(g);
   else if (g.kind === "bone-create") finishBoneCreate(g);
+  else if (g.kind === "shape") finishShape(g);
   g = null;
   touch();
   scheduleAutoSave();
@@ -291,6 +324,113 @@ function beginStroke(p: Vec2): void {
     moved: false,
   };
   strokePoint(g, p, true);
+  touch();
+}
+
+/* ------------------------------------------------------------ formas (círculo, retângulo, linha) */
+
+function beginShape(tool: "circle" | "rect" | "line", p: Vec2): void {
+  const st = getState();
+  const doc = st.doc;
+  const layer = D.findLayer(doc, st.activeLayerId);
+  if (!layer) {
+    toast("Selecione uma camada para desenhar.", "warn");
+    return;
+  }
+  if (layer.locked) {
+    toast(`A camada “${layer.name}” está bloqueada.`, "warn");
+    return;
+  }
+  if (!layer.visible) {
+    toast(`A camada “${layer.name}” está oculta. Torne-a visível para desenhar.`, "warn");
+    return;
+  }
+  const c = clampToDoc(p);
+  g = { kind: "shape", tool, start: c, current: c };
+  touch();
+}
+
+/** Garante um canvas exclusivo (copy-on-write) para o raster ativo da camada no quadro. */
+function activeCanvasForLayer(layer: Layer, frame: number): HTMLCanvasElement {
+  const st = getState();
+  const doc = st.doc;
+  let canvas: HTMLCanvasElement;
+  if (D.celModeOf(layer)) {
+    const exactId = layer.cels[String(frame)];
+    const existing = exactId ? st.rasters.get(exactId) : undefined;
+    if (exactId && existing) {
+      canvas = cloneCanvas(existing);
+      st.rasters.set(exactId, canvas);
+    } else {
+      const held = D.activeRasterOf(layer, frame).rasterId;
+      const baseId = held ?? layer.image;
+      const base = baseId ? st.rasters.get(baseId) : undefined;
+      canvas = createCanvas(doc.width, doc.height);
+      if (base) ctx2d(canvas).drawImage(base, 0, 0);
+      const id = D.uid("cel");
+      st.rasters.set(id, canvas);
+      layer.cels[String(frame)] = id;
+      toast(`Novo cel no quadro ${frame} (cópia do desenho anterior).`);
+    }
+  } else if (layer.image) {
+    const existing = st.rasters.get(layer.image);
+    if (existing) {
+      canvas = cloneCanvas(existing);
+      st.rasters.set(layer.image, canvas);
+    } else {
+      canvas = createCanvas(doc.width, doc.height);
+      st.rasters.set(layer.image, canvas);
+    }
+  } else {
+    canvas = createCanvas(doc.width, doc.height);
+    const id = D.uid("img");
+    st.rasters.set(id, canvas);
+    layer.image = id;
+  }
+  return canvas;
+}
+
+function finishShape(sg: ShapeGesture): void {
+  const st = getState();
+  const doc = st.doc;
+  const layer = D.findLayer(doc, st.activeLayerId);
+  if (!layer || layer.locked || !layer.visible) return;
+  const a = clampToDoc(sg.start);
+  const b = clampToDoc(sg.current);
+  if (a.x === b.x && a.y === b.y) return;
+  // Snapshot first: everything below mutates a raster.
+  pushHistory();
+  // Desenha no espaço local da camada (inverso da matriz de osso/transformação).
+  const matrix = buildLayerMatrices(doc, st.frame, st.mode).get(layer.id) ?? IDENTITY;
+  const inv = invert(matrix) ?? IDENTITY;
+  const p1 = apply(inv, a);
+  const p2 = apply(inv, b);
+  const canvas = activeCanvasForLayer(layer, st.frame);
+  const ctx = ctx2d(canvas);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalCompositeOperation = "source-over";
+  ctx.strokeStyle = st.color;
+  ctx.lineWidth = st.brushSize;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  if (sg.tool === "line") {
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+  } else if (sg.tool === "rect") {
+    ctx.rect(p1.x, p1.y, Math.abs(p2.x - p1.x), Math.abs(p2.y - p1.y));
+  } else {
+    // circle / ellipse: o arrasto define a caixa delimitadora da elipse.
+    const cx = (p1.x + p2.x) / 2;
+    const cy = (p1.y + p2.y) / 2;
+    const rx = Math.abs(p2.x - p1.x) / 2;
+    const ry = Math.abs(p2.y - p1.y) / 2;
+    ctx.ellipse(cx, cy, Math.max(rx, 0.5), Math.max(ry, 0.5), 0, 0, Math.PI * 2);
+  }
+  ctx.stroke();
+  ctx.restore();
   touch();
 }
 
@@ -612,5 +752,192 @@ function movePivotDrag(pg: PivotGesture, p: Vec2): void {
   const matrix = buildLayerMatrices(doc, st.frame, st.mode).get(layer.id) ?? IDENTITY;
   const inv = invert(matrix) ?? IDENTITY;
   D.setLayerPivot(doc, layer.id, apply(inv, { x: p.x + pg.offset.x, y: p.y + pg.offset.y }));
+  touch();
+}
+
+/* ------------------------------------------------------------ balde de tinta, conta-gotas, varinha mágica */
+
+interface ColorRegion {
+  indices: number[];
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+/**
+ * Região 4-conexa de pixels similares à cor do ponto inicial, dentro da tolerância
+ * (por canal). Devolve os índices de pixel e o bounding box da região.
+ */
+function connectedRegion(
+  data: Uint8ClampedArray,
+  w: number,
+  h: number,
+  startX: number,
+  startY: number,
+  tol: number,
+): ColorRegion {
+  const start = (startY * w + startX) * 4;
+  const target = {
+    r: data[start],
+    g: data[start + 1],
+    b: data[start + 2],
+    a: data[start + 3],
+  };
+  const same = (i: number): boolean =>
+    Math.abs(data[i] - target.r) <= tol &&
+    Math.abs(data[i + 1] - target.g) <= tol &&
+    Math.abs(data[i + 2] - target.b) <= tol &&
+    Math.abs(data[i + 3] - target.a) <= tol;
+  const visited = new Uint8Array(w * h);
+  const indices: number[] = [];
+  const queue: number[] = [startY * w + startX];
+  visited[startY * w + startX] = 1;
+  let minX = w;
+  let minY = h;
+  let maxX = -1;
+  let maxY = -1;
+  let head = 0;
+  while (head < queue.length) {
+    const idx = queue[head++];
+    if (!same(idx)) continue;
+    const cx = idx % w;
+    const cy = Math.floor(idx / w);
+    indices.push(idx);
+    if (cx < minX) minX = cx;
+    if (cx > maxX) maxX = cx;
+    if (cy < minY) minY = cy;
+    if (cy > maxY) maxY = cy;
+    if (cx > 0) {
+      const n = idx - 1;
+      if (!visited[n]) {
+        visited[n] = 1;
+        queue.push(n);
+      }
+    }
+    if (cx < w - 1) {
+      const n = idx + 1;
+      if (!visited[n]) {
+        visited[n] = 1;
+        queue.push(n);
+      }
+    }
+    if (cy > 0) {
+      const n = idx - w;
+      if (!visited[n]) {
+        visited[n] = 1;
+        queue.push(n);
+      }
+    }
+    if (cy < h - 1) {
+      const n = idx + w;
+      if (!visited[n]) {
+        visited[n] = 1;
+        queue.push(n);
+      }
+    }
+  }
+  return { indices, minX, minY, maxX, maxY };
+}
+
+function parseHexRgba(color: string): { r: number; g: number; b: number; a: number } {
+  let c = color.trim();
+  if (c.startsWith("#")) c = c.slice(1);
+  if (c.length === 3) c = `${c[0]}${c[0]}${c[1]}${c[1]}${c[2]}${c[2]}`;
+  const hex = Number.parseInt(c, 16);
+  return {
+    r: (hex >> 16) & 255,
+    g: (hex >> 8) & 255,
+    b: hex & 255,
+    a: c.length === 8 ? hex & 255 : 255,
+  };
+}
+
+function floodFillAt(p: Vec2): void {
+  const st = getState();
+  const doc = st.doc;
+  const layer = D.findLayer(doc, st.activeLayerId);
+  if (!layer) {
+    toast("Selecione uma camada para aplicar o balde de tinta.", "warn");
+    return;
+  }
+  if (layer.locked || !layer.visible) {
+    toast(`A camada “${layer.name}” não pode ser pintada.`, "warn");
+    return;
+  }
+  const active = D.activeRasterOf(layer, st.frame);
+  const rasterId = active.rasterId;
+  if (!rasterId) {
+    toast("A camada ativa não tem desenho neste quadro.", "warn");
+    return;
+  }
+  const src = st.rasters.get(rasterId);
+  if (!src) {
+    toast("A camada ativa não tem desenho neste quadro.", "warn");
+    return;
+  }
+  const x = Math.max(0, Math.min(doc.width - 1, Math.round(p.x)));
+  const y = Math.max(0, Math.min(doc.height - 1, Math.round(p.y)));
+  const tol = st.floodFillTolerance;
+
+  // Snapshot first: everything below mutates a raster.
+  pushHistory();
+  const canvas = cloneCanvas(src);
+  st.rasters.set(rasterId, canvas);
+  const ctx = ctx2d(canvas);
+  const imageData = ctx.getImageData(0, 0, doc.width, doc.height);
+  const data = imageData.data;
+  const region = connectedRegion(data, doc.width, doc.height, x, y, tol);
+  const fill = parseHexRgba(st.color);
+  for (const idx of region.indices) {
+    const pi = idx * 4;
+    data[pi] = fill.r;
+    data[pi + 1] = fill.g;
+    data[pi + 2] = fill.b;
+    data[pi + 3] = fill.a;
+  }
+  ctx.putImageData(imageData, 0, 0);
+  touch();
+  scheduleAutoSave();
+  toast("Área preenchida — Ctrl+Z para desfazer.");
+}
+
+function colorPickAt(p: Vec2): void {
+  const st = getState();
+  const doc = st.doc;
+  const layer = D.findLayer(doc, st.activeLayerId);
+  if (!layer) return;
+  const active = D.activeRasterOf(layer, st.frame);
+  const src = active.rasterId ? st.rasters.get(active.rasterId) : undefined;
+  if (!src) return;
+  const x = Math.max(0, Math.min(doc.width - 1, Math.round(p.x)));
+  const y = Math.max(0, Math.min(doc.height - 1, Math.round(p.y)));
+  const data = ctx2d(src).getImageData(x, y, 1, 1).data;
+  const hex = `#${((data[0] << 16) | (data[1] << 8) | data[2]).toString(16).padStart(6, "0")}`;
+  setColor(data[3] === 255 ? hex : `rgba(${data[0]},${data[1]},${data[2]},${(data[3] / 255).toFixed(2)})`);
+}
+
+function magicWandAt(p: Vec2): void {
+  const st = getState();
+  const doc = st.doc;
+  const layer = D.findLayer(doc, st.activeLayerId);
+  if (!layer) return;
+  const active = D.activeRasterOf(layer, st.frame);
+  const src = active.rasterId ? st.rasters.get(active.rasterId) : undefined;
+  if (!src) return;
+  const x = Math.max(0, Math.min(doc.width - 1, Math.round(p.x)));
+  const y = Math.max(0, Math.min(doc.height - 1, Math.round(p.y)));
+  // Tolerância fixa de 40, apenas leitura: não modifica pixels, só define seleção.
+  const region = connectedRegion(ctx2d(src).getImageData(0, 0, doc.width, doc.height).data, doc.width, doc.height, x, y, 40);
+  if (region.maxX < 0) {
+    st.selection = null;
+  } else {
+    st.selection = {
+      x: region.minX,
+      y: region.minY,
+      w: region.maxX - region.minX + 1,
+      h: region.maxY - region.minY + 1,
+    };
+  }
   touch();
 }

@@ -19,11 +19,23 @@ import { buildDemoDoc, type DemoVariant } from "../model/demo";
 import {
   PROJECT_FORMAT,
   PROJECT_FORMAT_VERSION,
+  ZIP_DOC_NAME,
+  ZIP_RASTERS_DIR,
+  ZIP_RASTERS_META,
   normalizeDoc,
+  serializeDoc,
   type ProjectFile,
   type SavedRaster,
 } from "../model/serialize";
-import { autoColumns, buildZip, computeSheetLayout, frameFileName, sanitizeBaseName, type SheetLayout } from "../model/exportPlan";
+import {
+  autoColumns,
+  buildZip,
+  computeSheetLayout,
+  frameFileName,
+  readZipEntries,
+  sanitizeBaseName,
+  type SheetLayout,
+} from "../model/exportPlan";
 import { paintDemoRasters } from "../render/demoPaint";
 import {
   canvasToBlob,
@@ -76,6 +88,8 @@ export interface AppState {
   brushSize: number;
   pencilSize: number;
   eraserSize: number;
+  /** Tolerância (0-255) do balde de tinta e da varinha mágica. Padrão: 30. */
+  floodFillTolerance: number;
   selection: Rect | null;
   activeLayerId: string | null;
   activeBoneId: string | null;
@@ -116,6 +130,7 @@ function baseState(): AppState {
     brushSize: 10,
     pencilSize: 1,
     eraserSize: 16,
+    floodFillTolerance: 30,
     selection: null,
     activeLayerId: null,
     activeBoneId: null,
@@ -421,6 +436,11 @@ export function setEraserSize(v: number): void {
   touch();
 }
 
+export function setFloodFillTolerance(v: number): void {
+  s.floodFillTolerance = Math.max(0, Math.min(255, Math.round(v)));
+  touch();
+}
+
 export function setColor(color: string): void {
   s.color = color;
   touch();
@@ -648,34 +668,88 @@ export function loadDemo(variant: DemoVariant): void {
   );
 }
 
+/** Coleta os rasters do documento atual no formato `SavedRaster` (PNG como dataURL). */
+function gatherProjectRasters(): Record<RasterId, SavedRaster> {
+  const doc = s.doc;
+  const out: Record<RasterId, SavedRaster> = {};
+  for (const id of D.collectRasterIds(doc)) {
+    const canvas = s.rasters.get(id);
+    if (!canvas) continue;
+    const bounds = rasterBounds(canvas);
+    if (!bounds) continue;
+    out[id] = {
+      x: bounds.x,
+      y: bounds.y,
+      w: bounds.w,
+      h: bounds.h,
+      png: cropCanvas(canvas, bounds).toDataURL("image/png"),
+    };
+  }
+  return out;
+}
+
 export async function saveProject(): Promise<void> {
   try {
     const doc = s.doc;
-    const out: Record<string, SavedRaster> = {};
-    for (const id of D.collectRasterIds(doc)) {
-      const canvas = s.rasters.get(id);
-      if (!canvas) continue;
-      const bounds = rasterBounds(canvas);
-      if (!bounds) continue;
-      out[id] = {
-        x: bounds.x,
-        y: bounds.y,
-        w: bounds.w,
-        h: bounds.h,
-        png: cropCanvas(canvas, bounds).toDataURL("image/png"),
-      };
-    }
     const file: ProjectFile = {
       format: PROJECT_FORMAT,
       formatVersion: PROJECT_FORMAT_VERSION,
       savedAt: new Date().toISOString(),
       doc,
-      rasters: out,
+      rasters: gatherProjectRasters(),
     };
     downloadText(JSON.stringify(file), `${sanitizeBaseName(doc.name)}.cflow.json`, "application/json");
     toast("Projeto salvo no seu computador (.cflow.json).");
   } catch {
     toast("Não foi possível salvar o projeto.", "warn");
+  }
+}
+
+/** Salva o projeto atual como pacote compactado `.cflow.zip`:
+ *  `doc.json` (documento sem rasters) + `rasters/<id>.png` (PNG binário) + `rasters.json` (meta de colocação). */
+export async function saveProjectCompressed(): Promise<void> {
+  try {
+    const doc = s.doc;
+    const rasters = gatherProjectRasters();
+    const bundles: Record<RasterId, { x: number; y: number; w: number; h: number; data: Uint8Array }> = {};
+    for (const [id, saved] of Object.entries(rasters)) {
+      const canvas = s.rasters.get(id);
+      if (!canvas) continue;
+      const cropped = cropCanvas(canvas, { x: saved.x, y: saved.y, w: saved.w, h: saved.h });
+      const blob = await canvasToBlob(cropped);
+      bundles[id] = { x: saved.x, y: saved.y, w: saved.w, h: saved.h, data: new Uint8Array(await blob.arrayBuffer()) };
+    }
+    const meta = Object.fromEntries(
+      Object.entries(bundles).map(([id, b]) => [id, { x: b.x, y: b.y, w: b.w, h: b.h }]),
+    );
+    const entries = [
+      { name: ZIP_DOC_NAME, data: new TextEncoder().encode(serializeDoc(doc)) },
+      { name: ZIP_RASTERS_META, data: new TextEncoder().encode(JSON.stringify(meta)) },
+      ...Object.entries(bundles).map(([id, b]) => ({ name: `${ZIP_RASTERS_DIR}/${id}.png`, data: b.data })),
+    ];
+    const zip = buildZip(entries);
+    downloadBlob(new Blob([zip], { type: "application/zip" }), `${sanitizeBaseName(doc.name)}.cflow.zip`);
+    toast("Projeto salvo compactado (.cflow.zip).");
+  } catch {
+    toast("Não foi possível salvar o projeto compactado.", "warn");
+  }
+}
+
+/** Salva o documento atual como template `.cflow.json` (nome com sugestão de template). */
+export async function saveAsTemplate(): Promise<void> {
+  try {
+    const doc = s.doc;
+    const file: ProjectFile = {
+      format: PROJECT_FORMAT,
+      formatVersion: PROJECT_FORMAT_VERSION,
+      savedAt: new Date().toISOString(),
+      doc,
+      rasters: gatherProjectRasters(),
+    };
+    downloadText(JSON.stringify(file), `template_${sanitizeBaseName(doc.name)}.cflow.json`, "application/json");
+    toast("Documento salvo como template (.cflow.json).");
+  } catch {
+    toast("Não foi possível salvar o template.", "warn");
   }
 }
 
@@ -709,6 +783,59 @@ export async function openProjectFile(file: File): Promise<void> {
     toast(`Projeto “${doc.name}” aberto: ${doc.layers.length} camadas, ${doc.bones.length} ossos.`);
   } catch {
     toast("Não foi possível abrir o arquivo do projeto.", "warn");
+  }
+}
+
+/** Abre um projeto compactado `.cflow.zip`: extrai `doc.json` e os PNGs de `rasters/`
+ *  (usando `rasters.json` para a colocação x/y) e reconstrói o estado. */
+export async function openProjectZip(file: File): Promise<void> {
+  try {
+    clearAutoSave();
+    const buffer = await file.arrayBuffer();
+    const entries = readZipEntries(buffer);
+    const docEntry = entries.get(ZIP_DOC_NAME);
+    if (!docEntry) throw new Error("ZIP não contém doc.json.");
+    const raw = JSON.parse(new TextDecoder().decode(docEntry)) as Partial<ProjectFile>;
+    if (!raw || raw.format !== PROJECT_FORMAT) {
+      toast("Este arquivo não é um projeto do Creative Flow 2D.", "warn");
+      return;
+    }
+    const doc = normalizeDoc(raw.doc);
+    if (!doc) {
+      toast("Projeto inválido: não foi possível ler o documento.", "warn");
+      return;
+    }
+    // Meta de colocação (x, y, w, h) de cada raster, quando disponível.
+    let rasterMeta: Record<RasterId, { x: number; y: number; w: number; h: number }> = {};
+    const metaEntry = entries.get(ZIP_RASTERS_META);
+    if (metaEntry) {
+      try {
+        rasterMeta = JSON.parse(new TextDecoder().decode(metaEntry));
+      } catch {
+        // meta inválida: usa origem (0, 0)
+      }
+    }
+    const rasters: RasterMap = new Map();
+    const rasterIds = D.collectRasterIds(doc);
+    await Promise.all(
+      [...rasterIds].map(async (id) => {
+        const canvas = createCanvas(doc.width, doc.height);
+        const entry = entries.get(`${ZIP_RASTERS_DIR}/${id}.png`);
+        if (entry) {
+          // `entry` é um Uint8Array (ArrayBufferView): o construtor File aceita em tempo de execução;
+          // o cast satisfaz o TS, que enxerga o buffer como ArrayBufferLike.
+          const img = await loadImageFile(new File([entry as unknown as Blob], `${id}.png`, { type: "image/png" }));
+          const m = rasterMeta[id];
+          ctx2d(canvas).drawImage(img, m?.x ?? 0, m?.y ?? 0);
+        }
+        rasters.set(id, canvas);
+      }),
+    );
+    const startStep: StepId = doc.bones.length > 0 ? "anim" : doc.anim.tracks.length > 0 ? "anim" : doc.layers.length > 1 ? "layers" : "art";
+    resetForProject(doc, rasters, startStep, 0);
+    toast(`Projeto “${doc.name}” aberto: ${doc.layers.length} camadas, ${doc.bones.length} ossos.`);
+  } catch {
+    toast("Não foi possível abrir o arquivo ZIP do projeto.", "warn");
   }
 }
 

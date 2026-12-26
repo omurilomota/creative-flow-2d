@@ -1,9 +1,11 @@
-import { useRef, useState } from "react";
-import { ChevronDown, Redo2, Undo2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, Image, Redo2, Undo2 } from "lucide-react";
 import { Btn, IconBtn } from "./kit";
 import {
+  AUTO_SAVE_KEY,
   canRedo,
   canUndo,
+  importImageFile,
   loadDemo,
   openProjectFile,
   redo,
@@ -35,6 +37,21 @@ export function Header() {
   const app = useApp();
   const [menu, setMenu] = useState<"examples" | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const importRef = useRef<HTMLInputElement>(null);
+  const [lastAutoSave, setLastAutoSave] = useState<Date | null>(null);
+
+  // Indicação visual de autossave: acompanha mudanças no localStorage do store.
+  useEffect(() => {
+    let prev = localStorage.getItem(AUTO_SAVE_KEY);
+    const id = setInterval(() => {
+      const raw = localStorage.getItem(AUTO_SAVE_KEY);
+      if (raw && raw !== prev) {
+        prev = raw;
+        setLastAutoSave(new Date());
+      }
+    }, 2000);
+    return () => clearInterval(id);
+  }, []);
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-2 border-edge bg-bg px-3">
@@ -55,6 +72,14 @@ export function Header() {
       <Btn variant="ghost" onClick={() => void saveProject()} title="Salvar projeto no computador (Ctrl+S)">
         Salvar
       </Btn>
+      <Btn
+        variant="ghost"
+        onClick={() => importRef.current?.click()}
+        title="Importar PNG/JPG como uma nova camada"
+      >
+        <Image size={13} />
+        Importar
+      </Btn>
       <input
         ref={fileRef}
         type="file"
@@ -64,6 +89,17 @@ export function Header() {
           const f = e.target.files?.[0];
           e.target.value = "";
           if (f) void openProjectFile(f);
+        }}
+      />
+      <input
+        ref={importRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) void importImageFile(f);
         }}
       />
 
@@ -105,6 +141,18 @@ export function Header() {
       <IconBtn title="Refazer (Ctrl+Shift+Z)" onClick={() => redo()} disabled={!canRedo()}>
         <Redo2 size={15} />
       </IconBtn>
+      <span className="text-[10px] font-mono text-dim mx-1 whitespace-nowrap">
+        ↺ {app.past.length} · ↻ {app.future.length}
+      </span>
+      {lastAutoSave && (
+        <div className="flex items-center gap-1 text-[10px] font-mono">
+          <span className="h-1.5 w-1.5 rounded-none bg-accent" />
+          <span className="text-ink">
+            Salvo{" "}
+            {lastAutoSave.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+          </span>
+        </div>
+      )}
 
       <div className="ml-auto flex min-w-0 items-center gap-2 pl-2">
         <div className="hidden min-w-0 flex-col items-end leading-tight md:flex" title={app.doc.name}>

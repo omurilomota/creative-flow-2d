@@ -282,7 +282,7 @@ export function Timeline() {
         </div>
         <button
           type="button"
-          title="Onion skin: mostra o desenho do quadro anterior com 30% de opacidade"
+          title="Onion skin (película): mostra o desenho do quadro anterior com 30% de opacidade, facilitando a animação quadro a quadro"
           onClick={toggleOnion}
           className={cn(
             "ml-1 flex h-7 items-center gap-1.5 rounded-none border-2 border-edge px-2 text-[11px] font-mono uppercase transition-colors",
@@ -292,7 +292,7 @@ export function Timeline() {
           )}
         >
           <Ghost size={13} />
-          Onion
+          Película (onion)
         </button>
 
         <span className="flex-1" />

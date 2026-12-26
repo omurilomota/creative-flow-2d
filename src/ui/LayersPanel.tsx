@@ -57,6 +57,9 @@ function LayerRow({
     setEditing(false);
   };
   const cels = D.celModeOf(layer);
+  // Posição da camada contando da frente (topo) para trás (base). A lista é exibida
+  // invertida, então o topo da lista é a camada da frente (ordem 1).
+  const ordem = total - index;
 
   // Sai do modo de renomear quando outra camada é selecionada, para não
   // deixar um campo de edição "colado" na linha da camada anterior.
@@ -76,6 +79,12 @@ function LayerRow({
       )}
     >
       <div className="flex items-center gap-2">
+        <span
+          className="shrink-0 text-[9px] font-mono font-bold text-dim border-2 border-edge rounded-none px-1 py-0.5"
+          title="Ordem da frente (1) para trás"
+        >
+          {ordem}
+        </span>
         <div className="flex items-center gap-2 shrink-0">
           <IconBtn
             title={layer.visible ? "Ocultar camada" : "Exibir camada"}

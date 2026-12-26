@@ -1,0 +1,32 @@
+{
+  "format": "creativeflow2d",
+  "formatVersion": 1,
+  "savedAt": "2026-12-26T16:40:51.489Z",
+  "doc": {
+    "version": 1,
+    "name": "Documento em branco",
+    "width": 640,
+    "height": 640,
+    "layers": [
+      {
+        "id": "l_1v5h",
+        "name": "Camada 1",
+        "visible": true,
+        "locked": false,
+        "isPart": false,
+        "boneId": null,
+        "pivot": null,
+        "image": null,
+        "cels": {}
+      }
+    ],
+    "bones": [],
+    "anim": {
+      "fps": 12,
+      "duration": 24,
+      "loop": true,
+      "tracks": []
+    }
+  },
+  "rasters": {}
+}

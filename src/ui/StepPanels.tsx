@@ -786,8 +786,8 @@ function AnimPanel() {
             <Toggle
               checked={app.onion}
               onChange={() => toggleOnion()}
-              label={<span className="font-mono">Onion skin do quadro anterior</span>}
-              title="Mostra o desenho do quadro anterior com 30% de opacidade"
+              label={<span className="font-mono">Película (onion) do quadro anterior</span>}
+              title="Mostra o desenho do quadro anterior com 30% de opacidade para ajudar a animar"
             />
           </>
         ) : (

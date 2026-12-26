@@ -142,6 +142,12 @@ function OptionsBar() {
       {tool === "bone" && <span className={barText("text-ink")}><b className="font-mono">OSSO</b></span>}
       {tool === "pivot" && <span className={barText("text-ink")}><b className="font-mono">PIVÔ</b></span>}
       {tool === "pan" && <span className={barText("text-ink")}><b className="font-mono">MOVER TELA</b></span>}
+      {tool === "circle" && <span className={barText("text-ink")}><b className="font-mono">CÍRCULO / ELIPSE</b></span>}
+      {tool === "rect" && <span className={barText("text-ink")}><b className="font-mono">RETÂNGULO</b></span>}
+      {tool === "line" && <span className={barText("text-ink")}><b className="font-mono">LINHA RETA</b></span>}
+      {tool === "floodFill" && <span className={barText("text-ink")}><b className="font-mono">BALDE DE TINTA</b></span>}
+      {tool === "colorPicker" && <span className={barText("text-ink")}><b className="font-mono">CONTA-GOTAS</b></span>}
+      {tool === "magicWand" && <span className={barText("text-ink")}><b className="font-mono">VARINHA MÁGICA</b></span>}
     </div>
   );
 }

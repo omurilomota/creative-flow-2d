@@ -1,0 +1,461 @@
+{
+  "format": "creativeflow2d",
+  "formatVersion": 1,
+  "savedAt": "2026-12-26T16:40:51.491Z",
+  "doc": {
+    "version": 1,
+    "name": "Personagem rigado (template)",
+    "width": 640,
+    "height": 640,
+    "layers": [
+      {
+        "id": "l_4f15",
+        "name": "Perna esquerda",
+        "visible": true,
+        "locked": false,
+        "isPart": true,
+        "boneId": "b_eold",
+        "pivot": {
+          "x": 300,
+          "y": 330
+        },
+        "image": "demo_raster_leg_l",
+        "cels": {}
+      },
+      {
+        "id": "l_51oi",
+        "name": "Perna direita",
+        "visible": true,
+        "locked": false,
+        "isPart": true,
+        "boneId": "b_fgk1",
+        "pivot": {
+          "x": 340,
+          "y": 330
+        },
+        "image": "demo_raster_leg_r",
+        "cels": {}
+      },
+      {
+        "id": "l_63mz",
+        "name": "Tronco",
+        "visible": true,
+        "locked": false,
+        "isPart": true,
+        "boneId": "b_ajyh",
+        "pivot": {
+          "x": 320,
+          "y": 332
+        },
+        "image": "demo_raster_torso",
+        "cels": {}
+      },
+      {
+        "id": "l_77hg",
+        "name": "Braço esquerdo",
+        "visible": true,
+        "locked": false,
+        "isPart": true,
+        "boneId": "b_c4ib",
+        "pivot": {
+          "x": 276,
+          "y": 198
+        },
+        "image": "demo_raster_arm_l",
+        "cels": {}
+      },
+      {
+        "id": "l_8lgl",
+        "name": "Braço direito",
+        "visible": true,
+        "locked": false,
+        "isPart": true,
+        "boneId": "b_dfhr",
+        "pivot": {
+          "x": 364,
+          "y": 198
+        },
+        "image": "demo_raster_arm_r",
+        "cels": {}
+      },
+      {
+        "id": "l_98jv",
+        "name": "Cabeça",
+        "visible": true,
+        "locked": false,
+        "isPart": true,
+        "boneId": "b_bdzz",
+        "pivot": {
+          "x": 320,
+          "y": 178
+        },
+        "image": "demo_raster_head",
+        "cels": {}
+      }
+    ],
+    "bones": [
+      {
+        "id": "b_ajyh",
+        "name": "Corpo",
+        "parentId": null,
+        "x": 320,
+        "y": 332,
+        "rotation": -1.5707963267948966,
+        "length": 154
+      },
+      {
+        "id": "b_bdzz",
+        "name": "Cabeça",
+        "parentId": "b_ajyh",
+        "x": 154.00000000000003,
+        "y": 0,
+        "rotation": 0,
+        "length": 98
+      },
+      {
+        "id": "b_c4ib",
+        "name": "Braço esquerdo",
+        "parentId": "b_ajyh",
+        "x": 134.00000000000003,
+        "y": -44,
+        "rotation": 3.3429097619644343,
+        "length": 100.01999800039991
+      },
+      {
+        "id": "b_dfhr",
+        "name": "Braço direito",
+        "parentId": "b_ajyh",
+        "x": 134.00000000000003,
+        "y": 44,
+        "rotation": 2.9402755452151523,
+        "length": 100.01999800039991
+      },
+      {
+        "id": "b_eold",
+        "name": "Perna esquerda",
+        "parentId": "b_ajyh",
+        "x": 2,
+        "y": -20,
+        "rotation": 3.1841201882095778,
+        "length": 94.0850678907126
+      },
+      {
+        "id": "b_fgk1",
+        "name": "Perna direita",
+        "parentId": "b_ajyh",
+        "x": 2,
+        "y": 20,
+        "rotation": 3.099065118970009,
+        "length": 94.0850678907126
+      }
+    ],
+    "anim": {
+      "fps": 12,
+      "duration": 24,
+      "loop": true,
+      "tracks": [
+        {
+          "boneId": "b_ajyh",
+          "keys": [
+            {
+              "frame": 0,
+              "dx": 0,
+              "dy": 0,
+              "rotation": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 6,
+              "dx": 0,
+              "dy": -6,
+              "rotation": 0.0262,
+              "scaleX": 1,
+              "scaleY": 1.04,
+              "easing": "linear"
+            },
+            {
+              "frame": 12,
+              "dx": 0,
+              "dy": 0,
+              "rotation": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 18,
+              "dx": 0,
+              "dy": -6,
+              "rotation": -0.0262,
+              "scaleX": 1,
+              "scaleY": 1.04,
+              "easing": "linear"
+            },
+            {
+              "frame": 23,
+              "dx": 0,
+              "dy": 0,
+              "rotation": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            }
+          ]
+        },
+        {
+          "boneId": "b_bdzz",
+          "keys": [
+            {
+              "frame": 0,
+              "dx": 0,
+              "dy": 0,
+              "rotation": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 6,
+              "dx": 0,
+              "dy": 0,
+              "rotation": 0.0873,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 12,
+              "dx": 0,
+              "dy": 0,
+              "rotation": -0.0524,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 18,
+              "dx": 0,
+              "dy": 0,
+              "rotation": 0.0698,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 23,
+              "dx": 0,
+              "dy": 0,
+              "rotation": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            }
+          ]
+        },
+        {
+          "boneId": "b_dfhr",
+          "keys": [
+            {
+              "frame": 0,
+              "dx": 0,
+              "dy": 0,
+              "rotation": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 6,
+              "dx": 0,
+              "dy": 0,
+              "rotation": -1.7802,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 12,
+              "dx": 0,
+              "dy": 0,
+              "rotation": -2.234,
+              "scaleX": 1.05,
+              "scaleY": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 18,
+              "dx": 0,
+              "dy": 0,
+              "rotation": -1.6755,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 23,
+              "dx": 0,
+              "dy": 0,
+              "rotation": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            }
+          ]
+        },
+        {
+          "boneId": "b_c4ib",
+          "keys": [
+            {
+              "frame": 0,
+              "dx": 0,
+              "dy": 0,
+              "rotation": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 6,
+              "dx": 0,
+              "dy": 0,
+              "rotation": 0.1396,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 12,
+              "dx": 0,
+              "dy": 0,
+              "rotation": 0.0349,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 18,
+              "dx": 0,
+              "dy": 0,
+              "rotation": 0.1745,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 23,
+              "dx": 0,
+              "dy": 0,
+              "rotation": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            }
+          ]
+        },
+        {
+          "boneId": "b_eold",
+          "keys": [
+            {
+              "frame": 0,
+              "dx": 0,
+              "dy": 0,
+              "rotation": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 6,
+              "dx": 0,
+              "dy": 0,
+              "rotation": -0.0698,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 12,
+              "dx": 0,
+              "dy": 0,
+              "rotation": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 18,
+              "dx": 0,
+              "dy": 0,
+              "rotation": 0.0698,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 23,
+              "dx": 0,
+              "dy": 0,
+              "rotation": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            }
+          ]
+        },
+        {
+          "boneId": "b_fgk1",
+          "keys": [
+            {
+              "frame": 0,
+              "dx": 0,
+              "dy": 0,
+              "rotation": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 6,
+              "dx": 0,
+              "dy": 0,
+              "rotation": 0.0698,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 12,
+              "dx": 0,
+              "dy": 0,
+              "rotation": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 18,
+              "dx": 0,
+              "dy": 0,
+              "rotation": -0.0698,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 23,
+              "dx": 0,
+              "dy": 0,
+              "rotation": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "easing": "linear"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "rasters": {}
+}

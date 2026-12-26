@@ -167,6 +167,18 @@ function HelpDialog() {
         </p>
 
         <div>
+          <Label className="mb-2">Primeiros passos</Label>
+          <p className="text-[11px] leading-relaxed text-muted font-mono">
+            1. Desenhe a primeira parte na tela (pincel <Kbd>B</Kbd>).{" "}
+            2. Separe cada membro em sua própria camada (seleção <Kbd>S</Kbd> → separar em nova camada).{" "}
+            3. Defina um pivô em cada parte (ferramenta pivô <Kbd>J</Kbd>).{" "}
+            4. Crie ossos nos pivôs (ferramenta osso <Kbd>K</Kbd>, modo Repouso).{" "}
+            5. Anime criando poses por quadro (modo Animação).{" "}
+            6. Exporte o desenho animado (PNG / GIF / sprite sheet).
+          </p>
+        </div>
+
+        <div>
           <Label className="mb-2">Etapas</Label>
           <ol className="space-y-1">
             {STEP_ORDER.map((id, i) => (
@@ -212,6 +224,13 @@ function HelpDialog() {
             <li>Interpolação linear entre chaves; sem editor de curvas.</li>
             <li>Projeto em JSON local; nada de nuvem.</li>
           </ul>
+        </div>
+
+        <div className="pt-2 border-t border-2 border-edge2 flex items-center gap-2">
+          <span className="text-[10px] text-dim font-mono">Dicas dispensadas:</span>
+          <Btn variant="ghost" onClick={() => window.location.reload()} title="Limpa as dicas dispensadas e recarrega o guia">
+            Mostrar todas as dicas novamente
+          </Btn>
         </div>
       </div>
     </Overlay>

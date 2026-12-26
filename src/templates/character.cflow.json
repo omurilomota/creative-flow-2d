@@ -1,0 +1,43 @@
+{
+  "format": "creativeflow2d",
+  "formatVersion": 1,
+  "savedAt": "2026-12-26T16:40:51.490Z",
+  "doc": {
+    "version": 1,
+    "name": "Personagem (partes)",
+    "width": 640,
+    "height": 640,
+    "layers": [
+      {
+        "id": "l_2frt",
+        "name": "Cabeça",
+        "visible": true,
+        "locked": false,
+        "isPart": false,
+        "boneId": null,
+        "pivot": null,
+        "image": "tpl_head",
+        "cels": {}
+      },
+      {
+        "id": "l_32q8",
+        "name": "Tronco",
+        "visible": true,
+        "locked": false,
+        "isPart": false,
+        "boneId": null,
+        "pivot": null,
+        "image": "tpl_torso",
+        "cels": {}
+      }
+    ],
+    "bones": [],
+    "anim": {
+      "fps": 12,
+      "duration": 24,
+      "loop": true,
+      "tracks": []
+    }
+  },
+  "rasters": {}
+}

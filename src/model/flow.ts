@@ -7,7 +7,20 @@ import { animatedFrames, celFrameList, celModeOf, findBone, layersWithArt } from
 import type { EditMode } from "./renderPlan";
 
 export type StepId = "art" | "layers" | "parts" | "rig" | "anim" | "export";
-export type ToolId = "select" | "brush" | "pencil" | "eraser" | "bone" | "pivot" | "pan";
+export type ToolId =
+  | "select"
+  | "brush"
+  | "pencil"
+  | "eraser"
+  | "bone"
+  | "pivot"
+  | "pan"
+  | "circle"
+  | "rect"
+  | "line"
+  | "floodFill"
+  | "colorPicker"
+  | "magicWand";
 
 export const STEP_ORDER: StepId[] = ["art", "layers", "parts", "rig", "anim", "export"];
 

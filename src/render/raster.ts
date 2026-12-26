@@ -22,6 +22,11 @@ export function cloneCanvas(src: HTMLCanvasElement): HTMLCanvasElement {
   return c;
 }
 
+/** Acima disso, escaneia com stride para não varrer milhões de pixels em JS. */
+const RASTER_BOUNDS_MAX_EXACT_PIXELS = 1024 * 1024;
+/** Passo de amostragem para documentos grandes. */
+const RASTER_BOUNDS_STRIDE = 4;
+
 /** Bounding box of non-transparent pixels (or null for an empty raster). */
 export function rasterBounds(canvas: HTMLCanvasElement): Rect | null {
   const w = canvas.width;
@@ -39,9 +44,11 @@ export function rasterBounds(canvas: HTMLCanvasElement): Rect | null {
   let minY = h;
   let maxX = -1;
   let maxY = -1;
-  for (let y = 0; y < h; y++) {
+  // Documentos grandes são amostrados (stride); pequenos são escaneados exatos.
+  const step = w * h > RASTER_BOUNDS_MAX_EXACT_PIXELS ? RASTER_BOUNDS_STRIDE : 1;
+  for (let y = 0; y < h; y += step) {
     const row = y * w * 4;
-    for (let x = 0; x < w; x++) {
+    for (let x = 0; x < w; x += step) {
       if (data[row + x * 4 + 3] !== 0) {
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
@@ -51,6 +58,15 @@ export function rasterBounds(canvas: HTMLCanvasElement): Rect | null {
     }
   }
   if (maxX < 0) return null;
+  // Quando amostrado, expande um pouco para não cortar conteúdo que ficou
+  // entre duas amostras nas bordas do bounding box.
+  if (step > 1) {
+    const pad = RASTER_BOUNDS_STRIDE;
+    minX = Math.max(0, minX - pad);
+    minY = Math.max(0, minY - pad);
+    maxX = Math.min(w - 1, maxX + pad);
+    maxY = Math.min(h - 1, maxY + pad);
+  }
   return { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
 }
 

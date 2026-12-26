@@ -9,6 +9,15 @@ import { clamp, uid } from "./document";
 export const PROJECT_FORMAT = "creativeflow2d";
 export const PROJECT_FORMAT_VERSION = 1;
 
+/* ------------------------------------------------------------------ ZIP layout */
+
+/** Nome do documento serializado dentro do pacote .cflow.zip. */
+export const ZIP_DOC_NAME = "doc.json";
+/** Pasta que guarda os rasters como PNG binário dentro do pacote .cflow.zip. */
+export const ZIP_RASTERS_DIR = "rasters";
+/** Metadados de colocação (x, y, w, h) de cada raster dentro do pacote .cflow.zip. */
+export const ZIP_RASTERS_META = "rasters.json";
+
 export interface SavedRaster {
   x: number;
   y: number;
@@ -180,4 +189,29 @@ export function normalizeDoc(raw: unknown): Doc | null {
 
 export function emptyPose(): Key {
   return { frame: 0, ...ZERO_POSE, easing: DEFAULT_EASING };
+}
+
+/**
+ * Prepara o terreno para migrações futuras do schema do documento.
+ *
+ * Recebe um `Doc` já normalizado e a versão de origem do arquivo. Devolve o
+ * `Doc` (possivelmente transformado) pronto para ser salvo na versão atual
+ * (`PROJECT_FORMAT_VERSION`). Todos os blocos de migração devem ser
+ * idempotentes: aplicar várias vezes não deve alterar o resultado, e nunca
+ * devem descartar dados silenciosamente sem um bom motivo.
+ *
+ * Por enquanto (versão 1) não há transformações; a função existe para que
+ * futuras versões do schema tenham um ponto de entrada único e testável.
+ */
+export function migrateDoc(doc: Doc, fromVersion: number): Doc {
+  if (fromVersion >= PROJECT_FORMAT_VERSION) return doc;
+  // Exemplo de migração futura (descomentar e adaptar quando o schema mudar):
+  // if (fromVersion < 2) {
+  //   doc.layers.forEach((layer) => {
+  //     if (layer.someAntigoCampo) {
+  //       layer.novoCampo = layer.someAntigoCampo;
+  //     }
+  //   });
+  // }
+  return doc;
 }
