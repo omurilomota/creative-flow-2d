@@ -47,6 +47,7 @@ import {
   reparentBone,
   removeAllCels,
   removeKeyAtFrame,
+  renderTrimmedSheet,
   resolveExportCfg,
   selectBone,
   selectLayer,
@@ -58,6 +59,7 @@ import {
   setExportCfg,
   setFps,
   setFrame,
+  setKeyEasing,
   setLayerPart,
   setLoop,
   setMode,
@@ -70,6 +72,7 @@ import * as D from "../model/document";
 import { LIMITS, type Bone as BoneType, type Doc, type Layer } from "../model/types";
 import { angleOf, apply, degToRad, radToDeg, worldMatrices } from "../model/transform";
 import { getFlowStatus, jointForPartName, STEP_LABEL, STEP_TAGLINE } from "../model/flow";
+import type { SheetLayout } from "../model/exportPlan";
 import { Btn, Divider, Hint, IconBtn, Kbd, Label, NumField, Panel, Seg, TextField, Toggle } from "./kit";
 import { LayersPanel } from "./LayersPanel";
 import { renderFrameToCanvas, renderSheetToCanvas } from "../render/render";
@@ -702,6 +705,8 @@ function AnimPanel() {
   const hasKey = bone ? boneHasKeyNow(bone.id) : false;
   const keyFrames = D.animatedFrames(doc);
   const celMode = layer ? D.celModeOf(layer) : false;
+  const track = bone ? doc.anim.tracks.find((t) => t.boneId === bone.id) : undefined;
+  const keyEasing = bone ? (D.getKeyAt(track, app.frame)?.easing ?? "linear") : "linear";
 
   return (
     <>
@@ -786,6 +791,21 @@ function AnimPanel() {
                 step={0.05}
                 onChange={(v) => setBonePoseChannel(bone.id, "scaleY", Math.max(0.05, v))}
                 title="Escala perpendicular ao osso"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-16 shrink-0 text-[11px] text-dim">Easing</span>
+              <Seg
+                className="flex-1"
+                value={keyEasing}
+                onChange={(v) => setKeyEasing(bone.id, app.frame, v)}
+                options={[
+                  { value: "linear", label: "Linear" },
+                  { value: "ease-in", label: "Entrada" },
+                  { value: "ease-out", label: "Saída" },
+                  { value: "ease-in-out", label: "Entrada/saída" },
+                  { value: "step", label: "Degrau" },
+                ]}
               />
             </div>
             <div className="flex gap-1.5">
@@ -942,6 +962,8 @@ function ExportPanel() {
   const [info, setInfo] = useState<{
     w: number;
     h: number;
+    fw: number;
+    fh: number;
     frames: number;
     cols: number;
     rows: number;
@@ -961,17 +983,37 @@ function ExportPanel() {
         const st = getState();
         const d = st.doc;
         let src: HTMLCanvasElement;
-        let meta: { w: number; h: number; frames: number; cols: number; rows: number; name: string };
+        let meta: {
+          w: number;
+          h: number;
+          fw: number;
+          fh: number;
+          frames: number;
+          cols: number;
+          rows: number;
+          name: string;
+        };
         if (kind === "sheet" || kind === "godot") {
-          const r = renderSheetToCanvas(d, st.rasters, {
-            columns: resolved.columns,
-            padding: resolved.padding,
-            scale: resolved.scale,
-          });
+          let r: { canvas: HTMLCanvasElement; layout: SheetLayout };
+          if (cfg.trim) {
+            r = renderTrimmedSheet(d, st.rasters, {
+              columns: resolved.columns,
+              padding: resolved.padding,
+              scale: resolved.scale,
+            });
+          } else {
+            r = renderSheetToCanvas(d, st.rasters, {
+              columns: resolved.columns,
+              padding: resolved.padding,
+              scale: resolved.scale,
+            });
+          }
           src = r.canvas;
           meta = {
             w: r.layout.sheetW,
             h: r.layout.sheetH,
+            fw: r.layout.frameW,
+            fh: r.layout.frameH,
             frames: r.layout.placements.length,
             cols: r.layout.cols,
             rows: r.layout.rows,
@@ -982,6 +1024,8 @@ function ExportPanel() {
           meta = {
             w: src.width,
             h: src.height,
+            fw: src.width,
+            fh: src.height,
             frames: 1,
             cols: 1,
             rows: 1,
@@ -1073,6 +1117,17 @@ function ExportPanel() {
             </div>
           </>
         )}
+        {(kind === "sheet" || kind === "godot") && (
+          <div className="flex items-center gap-2">
+            <Toggle
+              checked={cfg.trim}
+              onChange={(v) => setExportCfg({ trim: v })}
+              label="Trim automático"
+              title="Corta cada frame ao conteúdo não-transparente antes de montar a grade"
+              className="justify-center rounded-lg border border-edge bg-void px-2"
+            />
+          </div>
+        )}
 
         <div
           ref={boxRef}
@@ -1088,7 +1143,7 @@ function ExportPanel() {
             </div>
             {(kind === "sheet" || kind === "godot") && (
               <div>
-                {info.frames} quadros · {info.cols}×{info.rows} células · {resolved.frameW}×{resolved.frameH}{" "}
+                {info.frames} quadros · {info.cols}×{info.rows} células · {info.fw}×{info.fh}{" "}
                 px por quadro · espaçamento {resolved.padding} px
               </div>
             )}
@@ -1156,8 +1211,8 @@ function ExportPanel() {
         </Hint>
         <Hint>
           <span>
-            O spritesheet tem {doc.anim.duration} quadros. Para reduzir o tamanho, exporte em 0,5× ou
-            aumente o espaçamento para evitar vazamento entre células.
+            O spritesheet tem {doc.anim.duration} quadros. Para reduzir o tamanho, exporte em 0,5×, ative
+            o “Trim automático” ou aumente o espaçamento para evitar vazamento entre células.
           </span>
         </Hint>
       </Panel>

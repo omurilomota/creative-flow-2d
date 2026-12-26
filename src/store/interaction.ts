@@ -21,7 +21,7 @@ import {
 import { buildLayerMatrices, type EditMode } from "../model/renderPlan";
 import { cloneCanvas, createCanvas, ctx2d } from "../render/raster";
 import type { SceneDraft } from "../render/render";
-import { getState, pushHistory, toast, touch } from "./store";
+import { getState, pushHistory, scheduleAutoSave, toast, touch } from "./store";
 
 interface StrokeGesture {
   kind: "stroke";
@@ -138,12 +138,14 @@ export function endToolGesture(): void {
   else if (g.kind === "bone-create") finishBoneCreate(g);
   g = null;
   touch();
+  scheduleAutoSave();
 }
 
 export function cancelToolGesture(): void {
   if (!g) return;
   g = null;
   touch();
+  scheduleAutoSave();
 }
 
 /* -------------------------------------------------------------- strokes */

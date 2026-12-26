@@ -2,8 +2,8 @@
  * Document operations. Pure module: mutates the passed Doc in place and
  * returns the affected records. No DOM, fully unit-testable.
  */
-import type { AnimSettings, Bone, Doc, Key, Layer, Pose, RasterId, Rect, Track, Vec2 } from "./types";
-import { DOC_VERSION, LIMITS } from "./types";
+import type { AnimSettings, Bone, Doc, Easing, Key, Layer, Pose, RasterId, Rect, Track, Vec2 } from "./types";
+import { DOC_VERSION, DEFAULT_EASING, LIMITS } from "./types";
 import {
   apply,
   decompose,
@@ -330,7 +330,7 @@ export function getKeyAt(track: Track | null | undefined, frame: number): Key | 
   return track?.keys.find((k) => k.frame === frame);
 }
 
-export function upsertKey(doc: Doc, boneId: string, frame: number, pose: Pose): Key | null {
+export function upsertKey(doc: Doc, boneId: string, frame: number, pose: Pose, easing: Easing = DEFAULT_EASING): Key | null {
   const track = getTrack(doc, boneId);
   if (!track) return null;
   const f = clampFrame(frame, doc);
@@ -340,6 +340,7 @@ export function upsertKey(doc: Doc, boneId: string, frame: number, pose: Pose): 
     rotation: round(pose.rotation, 4),
     scaleX: round(pose.scaleX, 3),
     scaleY: round(pose.scaleY, 3),
+    easing,
   };
   const existing = track.keys.find((k) => k.frame === f);
   if (existing) {

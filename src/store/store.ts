@@ -4,8 +4,8 @@
  * a raster canvas is cloned before it is modified, so snapshots stay intact.
  */
 import { useSyncExternalStore } from "react";
-import type { Doc, Pose, RasterId, Rect } from "../model/types";
-import { LIMITS } from "../model/types";
+import type { Doc, Easing, Pose, RasterId, Rect } from "../model/types";
+import { DEFAULT_EASING, isEasing, LIMITS } from "../model/types";
 import * as D from "../model/document";
 import {
   defaultModeForStep,
@@ -23,7 +23,7 @@ import {
   type ProjectFile,
   type SavedRaster,
 } from "../model/serialize";
-import { autoColumns, buildZip, frameFileName, sanitizeBaseName } from "../model/exportPlan";
+import { autoColumns, buildZip, computeSheetLayout, frameFileName, sanitizeBaseName, type SheetLayout } from "../model/exportPlan";
 import { paintDemoRasters } from "../render/demoPaint";
 import {
   canvasToBlob,
@@ -49,6 +49,8 @@ export interface ExportConfig {
   padding: number;
   columns: number;
   columnsAuto: boolean;
+  /** Corta cada frame ao conteúdo não-transparente antes de montar a grade. */
+  trim: boolean;
 }
 
 export interface ToastItem {
@@ -122,7 +124,7 @@ function baseState(): AppState {
     pendingFit: true,
     onion: false,
     timelineOpen: false,
-    exportCfg: { kind: "sheet", scale: 1, padding: 8, columns: 6, columnsAuto: true },
+    exportCfg: { kind: "sheet", scale: 1, padding: 8, columns: 6, columnsAuto: true, trim: false },
     toasts: [],
     dialog: null,
     dismissedHints: [],
@@ -132,9 +134,49 @@ function baseState(): AppState {
   };
 }
 
+async function restoreAutoSaveRasters(
+  saved: { doc: Doc; rasters: Record<string, string> },
+  doc: Doc,
+  rasters: RasterMap,
+): Promise<void> {
+  for (const [id, url] of Object.entries(saved.rasters)) {
+    if (!rasters.has(id)) continue;
+    try {
+      const img = await loadImageFromDataURL(url);
+      const canvas = createCanvas(doc.width, doc.height);
+      ctx2d(canvas).drawImage(img, 0, 0);
+      rasters.set(id, canvas);
+    } catch {
+      // mantém o canvas vazio como placeholder
+    }
+  }
+  touch();
+}
+
 function bootstrap(): AppState {
   const st = baseState();
   try {
+    const saved = autoLoad();
+    if (saved) {
+      const doc = saved.doc;
+      const rasters: RasterMap = new Map();
+      for (const id of D.collectRasterIds(doc)) {
+        rasters.set(id, createCanvas(doc.width, doc.height));
+      }
+      st.doc = doc;
+      st.rasters = rasters;
+      st.step = (doc.bones.length > 0 ? "anim" : doc.layers.length > 1 ? "layers" : "art") as StepId;
+      st.mode = st.step === "anim" ? "anim" : "rest";
+      st.tool = defaultToolForStep(st.step);
+      st.timelineOpen = st.step === "anim" || st.step === "export";
+      st.activeLayerId = topLayerId(doc);
+      st.activeBoneId = doc.bones[0]?.id ?? null;
+      st.frame = 0;
+      // Recarrega os pixels dos rasters a partir dos dataURLs (assíncrono).
+      void restoreAutoSaveRasters(saved, doc, rasters);
+      toast("Projeto salvo encontrado — restaurando do autossave…");
+      return st;
+    }
     const doc = buildDemoDoc("rigged");
     const rasters: RasterMap = new Map();
     paintDemoRasters(doc, rasters);
@@ -205,6 +247,7 @@ export function undo(): void {
   s.rasters = new Map(snap.rasters);
   reconcile();
   touch();
+  scheduleAutoSave();
 }
 
 export function redo(): void {
@@ -216,6 +259,7 @@ export function redo(): void {
   s.rasters = new Map(snap.rasters);
   reconcile();
   touch();
+  scheduleAutoSave();
 }
 
 export function canUndo(): boolean {
@@ -241,6 +285,77 @@ export function toast(text: string, kind: "info" | "warn" = "info"): void {
         touch();
       }
     }, 3600);
+  }
+}
+
+/* ----------------------------------------------------------- autossave */
+
+export const AUTO_SAVE_KEY = "cflow_autosave";
+const AUTO_SAVE_DELAY_MS = 2000;
+let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Agenda um autossave debounced. Só grava em mutações reais do projeto. */
+export function scheduleAutoSave(): void {
+  if (typeof window === "undefined") return;
+  if (autoSaveTimer !== null) clearTimeout(autoSaveTimer);
+  autoSaveTimer = setTimeout(() => {
+    autoSaveTimer = null;
+    autoSave();
+  }, AUTO_SAVE_DELAY_MS);
+}
+
+/** Grava o documento e os rasters (dataURL) no localStorage. */
+export function autoSave(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const doc = s.doc;
+    const rastersData: Record<string, string> = {};
+    for (const id of D.collectRasterIds(doc)) {
+      const canvas = s.rasters.get(id);
+      if (!canvas) continue;
+      rastersData[id] = canvas.toDataURL("image/png");
+    }
+    const payload = { doc, rasters: rastersData, savedAt: new Date().toISOString() };
+    const text = JSON.stringify(payload);
+    if (text.length > 4.5 * 1024 * 1024) {
+      toast("Projeto grande para autossave (localStorage ~5 MB); pode não caber tudo.", "warn");
+    }
+    localStorage.setItem(AUTO_SAVE_KEY, text);
+  } catch {
+    // storage indisponível ou cota excedida: ignora silenciosamente
+  }
+}
+
+/** Lê o projeto salvo no localStorage, se houver. Os rasters vêm como dataURLs. */
+export function autoLoad(): { doc: Doc; rasters: Record<string, string> } | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(AUTO_SAVE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || !parsed.doc) return null;
+    const doc = normalizeDoc(parsed.doc);
+    if (!doc) return null;
+    const rasters: Record<string, string> = {};
+    const saved = parsed.rasters;
+    if (saved && typeof saved === "object") {
+      for (const [id, url] of Object.entries(saved)) {
+        if (typeof url === "string") rasters[id] = url;
+      }
+    }
+    return { doc, rasters };
+  } catch {
+    return null;
+  }
+}
+
+/** Limpa o autossave (ex.: novo projeto ou abertura de arquivo). */
+export function clearAutoSave(): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem(AUTO_SAVE_KEY);
+  } catch {
+    // ignora
   }
 }
 
@@ -288,6 +403,7 @@ export function toggleTimeline(): void {
 export function setExportCfg(patch: Partial<ExportConfig>): void {
   s.exportCfg = { ...s.exportCfg, ...patch };
   touch();
+  scheduleAutoSave();
 }
 
 export function setBrushSize(v: number): void {
@@ -313,6 +429,7 @@ export function setColor(color: string): void {
 export function renameProject(name: string): void {
   s.doc.name = name.slice(0, 60);
   touch();
+  scheduleAutoSave();
 }
 
 /* ---------------------------------------------------------------- view */
@@ -506,6 +623,7 @@ function resetForProject(doc: Doc, rasters: RasterMap, startStep: StepId, startF
 }
 
 export function newProject(width: number, height: number, name = "Sem título"): void {
+  clearAutoSave();
   const w = Math.min(LIMITS.maxSize, Math.max(LIMITS.minSize, Math.round(width)));
   const h = Math.min(LIMITS.maxSize, Math.max(LIMITS.minSize, Math.round(height)));
   const doc = D.createDoc({ name: name.trim() || "Sem título", width: w, height: h, fps: 12, duration: 24 });
@@ -515,6 +633,7 @@ export function newProject(width: number, height: number, name = "Sem título"):
 }
 
 export function loadDemo(variant: DemoVariant): void {
+  clearAutoSave();
   const doc = buildDemoDoc(variant);
   const rasters: RasterMap = new Map();
   paintDemoRasters(doc, rasters);
@@ -559,6 +678,7 @@ export async function saveProject(): Promise<void> {
 
 export async function openProjectFile(file: File): Promise<void> {
   try {
+    clearAutoSave();
     const text = await readFileText(file);
     const raw = JSON.parse(text) as Partial<ProjectFile>;
     if (!raw || raw.format !== PROJECT_FORMAT) {
@@ -618,6 +738,7 @@ export function addLayer(): void {
   D.insertLayer(doc, layer, at);
   s.activeLayerId = layer.id;
   touch();
+  scheduleAutoSave();
   toast(`Camada “${layer.name}” criada.`);
 }
 
@@ -637,12 +758,14 @@ export function deleteLayer(id: string): void {
   if (s.activeLayerId === id) s.activeLayerId = topLayerId(s.doc);
   reconcile();
   touch();
+  scheduleAutoSave();
   toast(`Camada “${layer.name}” excluída — Ctrl+Z para desfazer.`);
 }
 
 export function renameLayer(id: string, name: string): void {
   D.renameLayer(s.doc, id, name);
   touch();
+  scheduleAutoSave();
 }
 
 export function toggleLayerVisible(id: string): void {
@@ -651,6 +774,7 @@ export function toggleLayerVisible(id: string): void {
   pushHistory();
   layer.visible = !layer.visible;
   touch();
+  scheduleAutoSave();
 }
 
 export function toggleLayerLocked(id: string): void {
@@ -659,6 +783,7 @@ export function toggleLayerLocked(id: string): void {
   pushHistory();
   layer.locked = !layer.locked;
   touch();
+  scheduleAutoSave();
 }
 
 export function moveLayerBy(id: string, dir: 1 | -1): void {
@@ -668,6 +793,7 @@ export function moveLayerBy(id: string, dir: 1 | -1): void {
   pushHistory();
   D.moveLayer(s.doc, id, dir);
   touch();
+  scheduleAutoSave();
 }
 
 export function setLayerPart(layerId: string, isPart: boolean): void {
@@ -676,6 +802,7 @@ export function setLayerPart(layerId: string, isPart: boolean): void {
   pushHistory();
   D.markPart(s.doc, layerId, isPart);
   touch();
+  scheduleAutoSave();
   toast(isPart ? `“${layer.name}” marcada como parte.` : `“${layer.name}” não é mais uma parte.`);
 }
 
@@ -685,6 +812,7 @@ export function bindToBone(layerId: string, boneId: string | null): void {
   pushHistory();
   D.bindLayer(s.doc, layerId, boneId);
   touch();
+  scheduleAutoSave();
   const bone = D.findBone(s.doc, boneId);
   toast(bone ? `“${layer.name}” agora segue o osso “${bone.name}”.` : `“${layer.name}” não segue mais nenhum osso.`);
 }
@@ -695,6 +823,7 @@ export function clearLayerPivot(layerId: string): void {
   pushHistory();
   D.setLayerPivot(s.doc, layerId, null);
   touch();
+  scheduleAutoSave();
 }
 
 /** Cut-a-rectangle-into-a-new-layer, without destroying the original art. */
@@ -738,6 +867,7 @@ export function separateSelection(): void {
   s.activeLayerId = nl.id;
   s.selection = null;
   touch();
+  scheduleAutoSave();
   toast(`“${name}” separada em uma nova camada. Ajuste o pivô no ombro/quadril.`);
 }
 
@@ -763,6 +893,7 @@ export function clearSelectionPixels(): void {
   s.rasters.set(active.rasterId, work);
   ctx2d(work).clearRect(rect.x, rect.y, rect.w, rect.h);
   touch();
+  scheduleAutoSave();
   toast("Pixels da seleção apagados — Ctrl+Z para desfazer.");
 }
 
@@ -781,6 +912,7 @@ export async function importImageFile(file: File): Promise<void> {
     D.insertLayer(doc, layer, at);
     s.activeLayerId = layer.id;
     touch();
+    scheduleAutoSave();
     if (img.naturalWidth > doc.width || img.naturalHeight > doc.height) {
       toast(`PNG importado como “${layer.name}”. A imagem é maior que o documento e foi cortada nas bordas.`, "warn");
     } else {
@@ -808,6 +940,7 @@ export function applyDocSize(width: number, height: number): void {
   s.pendingFit = true;
   if (s.viewport.w > 0) fitView();
   else touch();
+  scheduleAutoSave();
   toast(`Documento redimensionado para ${w}×${h} (arte ancorada no canto superior esquerdo).`);
 }
 
@@ -820,6 +953,7 @@ export function deleteBone(boneId: string): void {
   D.removeBone(s.doc, boneId);
   reconcile();
   touch();
+  scheduleAutoSave();
   toast(`Osso “${bone.name}” removido. Filhos foram reconectados ao osso pai.`);
 }
 
@@ -827,6 +961,7 @@ export function reparentBone(boneId: string, parentId: string | null): void {
   pushHistory();
   if (D.reparentBone(s.doc, boneId, parentId)) {
     touch();
+    scheduleAutoSave();
     toast("Hierarquia atualizada. A posição de repouso do osso foi mantida.");
   } else {
     s.past.pop(); // nothing changed: drop the empty history entry
@@ -840,6 +975,7 @@ export function renameBone(boneId: string, name: string): void {
   if (!bone) return;
   bone.name = name.slice(0, 60) || "Osso";
   touch();
+  scheduleAutoSave();
 }
 
 export function setBoneLength(boneId: string, length: number): void {
@@ -848,6 +984,7 @@ export function setBoneLength(boneId: string, length: number): void {
   pushHistory();
   bone.length = Math.max(4, Math.min(LIMITS.maxSize, length));
   touch();
+  scheduleAutoSave();
 }
 
 /** Create a bone at the active layer's pivot (parent: none). */
@@ -867,6 +1004,7 @@ export function createBoneAtPivot(layerId?: string): void {
   s.step = s.step === "art" || s.step === "layers" ? "rig" : s.step;
   s.mode = s.step === "anim" || s.step === "export" ? "anim" : "rest";
   touch();
+  scheduleAutoSave();
   toast(`Osso “${bone.name}” criado no pivô e vinculado a “${layer.name}”. Aponte-o na direção da parte.`);
 }
 
@@ -877,6 +1015,7 @@ export function setBoneRestAngleDeg(boneId: string, deg: number): void {
   pushHistory();
   D.setBoneRestRotation(s.doc, boneId, (deg * Math.PI) / 180);
   touch();
+  scheduleAutoSave();
 }
 
 /** Move the rest origin of the layer's bone onto its pivot. */
@@ -887,6 +1026,7 @@ export function reanchorBoneToPivot(layerId: string): void {
   pushHistory();
   D.setBoneRestOrigin(s.doc, bone.id, layer.pivot);
   touch();
+  scheduleAutoSave();
   toast(`Origem do osso “${bone.name}” movida para o pivô de “${layer.name}”.`);
 }
 
@@ -899,6 +1039,7 @@ export function setFps(v: number): void {
   pushHistory();
   D.setAnimSettings(s.doc, { fps: n });
   touch();
+  scheduleAutoSave();
 }
 
 export function setDuration(v: number): void {
@@ -910,6 +1051,7 @@ export function setDuration(v: number): void {
   s.frame = D.clampFrame(s.frame, s.doc);
   reconcile();
   touch();
+  scheduleAutoSave();
 }
 
 export function setLoop(v: boolean): void {
@@ -917,6 +1059,7 @@ export function setLoop(v: boolean): void {
   pushHistory();
   D.setAnimSettings(s.doc, { loop: v });
   touch();
+  scheduleAutoSave();
 }
 
 /** Pose of a bone at the current frame (keyed value or interpolated). */
@@ -942,6 +1085,13 @@ function poseDiffers(existing: Pose | undefined, pose: Pose): boolean {
   );
 }
 
+/** Easing da chave já existente neste osso/quadro (ou o padrão). */
+function currentKeyEasing(boneId: string): Easing {
+  const track = s.doc.anim.tracks.find((t) => t.boneId === boneId);
+  const key = D.getKeyAt(track, s.frame);
+  return key?.easing ?? DEFAULT_EASING;
+}
+
 /**
  * Write a pose as a keyframe at the current frame.
  * `history = false` is used by canvas drags (history is pushed once on grab).
@@ -952,8 +1102,10 @@ export function keyPoseAtFrame(boneId: string, pose: Pose, history = true): bool
   const track = D.getTrack(s.doc, boneId, false);
   if (!poseDiffers(D.getKeyAt(track, s.frame), pose)) return false;
   if (history) pushHistory();
-  D.upsertKey(s.doc, boneId, s.frame, pose);
+  // Mantém o easing da chave já existente neste quadro (padrão: linear).
+  D.upsertKey(s.doc, boneId, s.frame, pose, currentKeyEasing(boneId));
   touch();
+  scheduleAutoSave();
   return true;
 }
 
@@ -991,15 +1143,37 @@ export function recordCurrentPose(): void {
   const pose = bonePoseNow(boneId);
   const existed = boneHasKeyNow(boneId);
   pushHistory();
-  D.upsertKey(s.doc, boneId, s.frame, pose);
+  D.upsertKey(s.doc, boneId, s.frame, pose, currentKeyEasing(boneId));
   touch();
+  scheduleAutoSave();
   toast(existed ? `Pose regravada no quadro ${s.frame}.` : `Pose gravada no quadro ${s.frame}.`);
+}
+
+/** Define o easing da chave deste osso/quadro (cria a chave com a pose amostrada se ainda não houver uma). */
+export function setKeyEasing(boneId: string, frame: number, easing: string): void {
+  if (!isEasing(easing)) return;
+  const doc = s.doc;
+  const f = D.clampFrame(frame, doc);
+  const track = D.getTrack(doc, boneId, false);
+  const existing = track ? D.getKeyAt(track, f) : undefined;
+  if (existing) {
+    if (existing.easing === easing) return;
+    existing.easing = easing;
+    touch();
+    scheduleAutoSave();
+    return;
+  }
+  pushHistory();
+  D.upsertKey(doc, boneId, f, poseAtFrame(doc, boneId, f), easing);
+  touch();
+  scheduleAutoSave();
 }
 
 export function removeKeyAtFrame(boneId: string, frame = s.frame): void {
   pushHistory();
   if (D.removeKeyAt(s.doc, boneId, frame)) {
     touch();
+    scheduleAutoSave();
     toast(`Chave do quadro ${frame} removida.`);
   } else {
     s.past.pop();
@@ -1015,11 +1189,12 @@ export function addHoldKey(boneId: string, frame: number): void {
   const track = s.doc.anim.tracks.find((t) => t.boneId === boneId);
   const had = D.getKeyAt(track, f) !== undefined;
   pushHistory();
-  D.upsertKey(s.doc, boneId, f, pose);
+  D.upsertKey(s.doc, boneId, f, pose, D.getKeyAt(track, f)?.easing ?? DEFAULT_EASING);
   s.frame = f;
   s.activeBoneId = boneId;
   s.mode = "anim";
   touch();
+  scheduleAutoSave();
   toast(had ? `Chave do quadro ${f} regravada.` : `Chave adicionada no quadro ${f} (segura a pose interpolada).`);
 }
 
@@ -1076,6 +1251,7 @@ export function enableCelMode(): void {
   if (s.tool !== "brush" && s.tool !== "pencil" && s.tool !== "eraser") s.tool = "brush";
   s.mode = "anim";
   touch();
+  scheduleAutoSave();
   toast(`Quadro a quadro ativado em “${layer.name}”: cel criado no quadro ${s.frame}. Desenhe para alterar só este quadro.`);
 }
 
@@ -1113,6 +1289,7 @@ export function addCelAtFrame(frame = s.frame): void {
   layer.cels[String(f)] = id;
   s.mode = "anim";
   touch();
+  scheduleAutoSave();
   toast(`Cel criado no quadro ${f}${src ? " (cópia do anterior)" : ""}.`);
 }
 
@@ -1128,6 +1305,7 @@ export function removeAllCels(): void {
     if (!stillReferenced.has(rasterId)) s.rasters.delete(rasterId);
   }
   touch();
+  scheduleAutoSave();
   toast(`Cels de “${layer.name}” removidos — o desenho base voltou a aparecer.`, "warn");
 }
 
@@ -1158,6 +1336,59 @@ export function resolveExportCfg(): ResolvedExport {
   };
 }
 
+export interface TrimmedFrame {
+  frame: number;
+  bounds: Rect | null;
+  canvas: HTMLCanvasElement;
+}
+
+/** Renderiza cada quadro e o corta ao bounding box dos pixels não-transparentes. */
+export function trimSheetFrames(doc: Doc, rasters: RasterMap, scale: number): TrimmedFrame[] {
+  const total = Math.max(1, Math.floor(doc.anim.duration));
+  const out: TrimmedFrame[] = [];
+  for (let f = 0; f < total; f++) {
+    const full = renderFrameToCanvas(doc, rasters, f, { scale });
+    const bounds = rasterBounds(full);
+    const cropped = bounds ? cropCanvas(full, bounds) : createCanvas(1, 1);
+    out.push({ frame: f, bounds, canvas: cropped });
+  }
+  return out;
+}
+
+/** Monta a spritesheet a partir dos quadros cortados, numa grade uniforme (maior bounds de todos os quadros). */
+export function renderTrimmedSheet(
+  doc: Doc,
+  rasters: RasterMap,
+  opts: { columns: number; padding: number; scale: number },
+): { canvas: HTMLCanvasElement; layout: SheetLayout; frames: TrimmedFrame[] } {
+  const frames = trimSheetFrames(doc, rasters, opts.scale);
+  let frameW = 1;
+  let frameH = 1;
+  for (const fr of frames) {
+    if (fr.bounds) {
+      frameW = Math.max(frameW, fr.bounds.w);
+      frameH = Math.max(frameH, fr.bounds.h);
+    }
+  }
+  frameW = Math.max(1, Math.round(frameW));
+  frameH = Math.max(1, Math.round(frameH));
+  const layout = computeSheetLayout({ frameCount: frames.length, frameW, frameH, columns: opts.columns, padding: opts.padding });
+  const canvas = createCanvas(layout.sheetW, layout.sheetH);
+  const ctx = ctx2d(canvas);
+  ctx.imageSmoothingEnabled = opts.scale < 1;
+  for (const pl of layout.placements) {
+    const entry = frames[pl.frame];
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath();
+    ctx.rect(pl.x, pl.y, pl.w, pl.h);
+    ctx.clip();
+    ctx.drawImage(entry.canvas, pl.x, pl.y); // alinhado ao topo-esquerda da célula
+    ctx.restore();
+  }
+  return { canvas, layout, frames };
+}
+
 export async function exportCurrentPng(): Promise<void> {
   try {
     const doc = s.doc;
@@ -1174,11 +1405,28 @@ export async function exportSheet(): Promise<void> {
   try {
     const doc = s.doc;
     const cfg = resolveExportCfg();
-    const { canvas, layout } = renderSheetToCanvas(doc, s.rasters, {
-      columns: cfg.columns,
-      padding: cfg.padding,
-      scale: cfg.scale,
-    });
+    let canvas: HTMLCanvasElement;
+    let layout: SheetLayout;
+    let frameSizes: { w: number; h: number }[];
+    if (s.exportCfg.trim && (cfg.kind === "sheet" || cfg.kind === "godot")) {
+      const trimmed = renderTrimmedSheet(doc, s.rasters, {
+        columns: cfg.columns,
+        padding: cfg.padding,
+        scale: cfg.scale,
+      });
+      canvas = trimmed.canvas;
+      layout = trimmed.layout;
+      frameSizes = trimmed.frames.map((fr) => ({ w: fr.bounds?.w ?? 1, h: fr.bounds?.h ?? 1 }));
+    } else {
+      const rendered = renderSheetToCanvas(doc, s.rasters, {
+        columns: cfg.columns,
+        padding: cfg.padding,
+        scale: cfg.scale,
+      });
+      canvas = rendered.canvas;
+      layout = rendered.layout;
+      frameSizes = layout.placements.map((pl) => ({ w: pl.w, h: pl.h }));
+    }
     const blob = await canvasToBlob(canvas);
     const base = sanitizeBaseName(doc.name);
     downloadBlob(blob, `${base}_sheet.png`);
@@ -1189,7 +1437,7 @@ export async function exportSheet(): Promise<void> {
       sheet: { width: layout.sheetW, height: layout.sheetH, columns: layout.cols, rows: layout.rows, padding: layout.padding },
       frame: { width: layout.frameW, height: layout.frameH },
       animation: { fps: doc.anim.fps, frames: layout.placements.length, loop: doc.anim.loop },
-      frames: layout.placements.map((pl) => ({ index: pl.frame, x: pl.x, y: pl.y, w: pl.w, h: pl.h })),
+      frames: layout.placements.map((pl, i) => ({ index: pl.frame, x: pl.x, y: pl.y, w: frameSizes[i].w, h: frameSizes[i].h })),
     };
     downloadText(JSON.stringify(meta, null, 2), `${base}_sheet.json`);
     toast(`Spritesheet ${layout.sheetW}×${layout.sheetH} exportada com ${layout.placements.length} quadros. Para Godot, use a grade e o JSON.`);
@@ -1221,18 +1469,36 @@ export async function exportSequence(): Promise<void> {
  * Gera um pacote Godot 4.x (store-only ZIP sem compressão) contendo:
  * - `<base>_godot_sheet.png`: a spritesheet (mesmo canvas/layout de `exportSheet`).
  * - `<base>_godot.json`: meta no formato `creativeflow2d-spritesheet` (grade, retângulos, fps).
- * - `<base>_godot.gd`: GDScript de exemplo que carrega a textura, monta um `AnimatedSprite2D`
- *   com os retângulos do JSON e reproduz a animação no FPS informado.
+ * - `<base>_godot.gd`: GDScript de exemplo que carrega a textura, monta um `Sprite2D`
+ *   e anima a propriedade `region` com os retângulos do JSON, reproduzindo a animação
+ *   no FPS e loop informados. Compatível com a API oficial do Godot 4.x.
  */
 export async function exportGodotZip(): Promise<void> {
   try {
     const doc = s.doc;
     const cfg = resolveExportCfg();
-    const { canvas, layout } = renderSheetToCanvas(doc, s.rasters, {
-      columns: cfg.columns,
-      padding: cfg.padding,
-      scale: cfg.scale,
-    });
+    let canvas: HTMLCanvasElement;
+    let layout: SheetLayout;
+    let frameSizes: { w: number; h: number }[];
+    if (s.exportCfg.trim && (cfg.kind === "sheet" || cfg.kind === "godot")) {
+      const trimmed = renderTrimmedSheet(doc, s.rasters, {
+        columns: cfg.columns,
+        padding: cfg.padding,
+        scale: cfg.scale,
+      });
+      canvas = trimmed.canvas;
+      layout = trimmed.layout;
+      frameSizes = trimmed.frames.map((fr) => ({ w: fr.bounds?.w ?? 1, h: fr.bounds?.h ?? 1 }));
+    } else {
+      const rendered = renderSheetToCanvas(doc, s.rasters, {
+        columns: cfg.columns,
+        padding: cfg.padding,
+        scale: cfg.scale,
+      });
+      canvas = rendered.canvas;
+      layout = rendered.layout;
+      frameSizes = layout.placements.map((pl) => ({ w: pl.w, h: pl.h }));
+    }
     const base = sanitizeBaseName(doc.name);
     const pngName = `${base}_godot_sheet.png`;
     const jsonName = `${base}_godot.json`;
@@ -1254,7 +1520,7 @@ export async function exportGodotZip(): Promise<void> {
       },
       frame: { width: layout.frameW, height: layout.frameH },
       animation: { fps: doc.anim.fps, frames: layout.placements.length, loop: doc.anim.loop },
-      frames: layout.placements.map((pl) => ({ index: pl.frame, x: pl.x, y: pl.y, w: pl.w, h: pl.h })),
+      frames: layout.placements.map((pl, i) => ({ index: pl.frame, x: pl.x, y: pl.y, w: frameSizes[i].w, h: frameSizes[i].h })),
     };
     const jsonText = JSON.stringify(meta, null, 2);
     const gdText = buildGodotScript(pngName, doc.anim.fps, doc.anim.loop, layout.placements);
@@ -1272,7 +1538,7 @@ export async function exportGodotZip(): Promise<void> {
   }
 }
 
-/** GDScript de exemplo (Godot 4.x) com placeholders para textura, fps, loop e retângulos. */
+/** GDScript de exemplo (Godot 4.x) compatível: Sprite2D + animação de `region` com os retângulos do JSON. */
 function buildGodotScript(
   texturePath: string,
   fps: number,
@@ -1286,23 +1552,41 @@ function buildGodotScript(
 @export var fps: float = ${fps}
 @export var loop: bool = ${loop}
 
-func _ready() -> void:
-\tvar sprite := $AnimatedSprite2D
-\tvar texture := load(texture_path)
-\tsprite.texture = texture
+@onready var sprite = $Sprite2D
 
-\tvar frames := SpriteFrames.new()
-\tvar rects = [
+var frames_data: Array[Rect2] = [
 \t\t${rects}
-\t]
-\tfor r in rects:
-\t\tframes.add_frame(texture, r)
+]
+var current: int = 0
+var timer: float = 0.0
+var playing: bool = ${loop}
 
-\tsprite.sprite_frames = frames
-\tsprite.fps = fps
-\tsprite.autoplay = loop
-\tif loop:
-\t\tsprite.play()
+func _ready() -> void:
+\tvar texture = load(texture_path)
+\tsprite.texture = texture
+\tsprite.region_enabled = true
+\tif frames_data.size() > 0 and playing:
+\t\t_apply_frame()
+
+func _process(delta: float) -> void:
+\tif frames_data.is_empty() or not playing: return
+\ttimer += delta
+\tvar frame_time = 1.0 / fps
+\twhile timer >= frame_time:
+\t\ttimer -= frame_time
+\t\tcurrent += 1
+\t\tif current >= frames_data.size():
+\t\t\tif loop:
+\t\t\t\tcurrent = 0
+\t\t\telse:
+\t\t\t\tcurrent = frames_data.size() - 1
+\t\t\t\tplaying = false
+\t\t\t\tbreak
+\t\t_apply_frame()
+
+func _apply_frame() -> void:
+\tif frames_data.is_empty(): return
+\tsprite.region_rect = frames_data[current]
 `;
 }
 

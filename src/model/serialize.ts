@@ -2,8 +2,8 @@
  * Doc (de)serialisation + defensive normalisation for project files.
  * Raster images are handled separately by the store (they need the DOM).
  */
-import type { Bone, Doc, Key, Layer, RasterId, Track, Vec2 } from "./types";
-import { DOC_VERSION, LIMITS, ZERO_POSE } from "./types";
+import { isEasing, type Bone, type Doc, type Key, type Layer, type RasterId, type Track, type Vec2 } from "./types";
+import { DOC_VERSION, DEFAULT_EASING, LIMITS, ZERO_POSE } from "./types";
 import { clamp, uid } from "./document";
 
 export const PROJECT_FORMAT = "creativeflow2d";
@@ -147,6 +147,7 @@ export function normalizeDoc(raw: unknown): Doc | null {
             rotation: num(k.rotation, 0),
             scaleX: num(k.scaleX, 1),
             scaleY: num(k.scaleY, 1),
+            easing: isEasing(k.easing) ? k.easing : DEFAULT_EASING,
           });
         }
       }
@@ -178,5 +179,5 @@ export function normalizeDoc(raw: unknown): Doc | null {
 }
 
 export function emptyPose(): Key {
-  return { frame: 0, ...ZERO_POSE };
+  return { frame: 0, ...ZERO_POSE, easing: DEFAULT_EASING };
 }

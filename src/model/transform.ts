@@ -4,8 +4,8 @@
  *   x' = a*x + c*y + e
  *   y' = b*x + d*y + f
  */
-import type { Bone, Doc, Key, Pose, Vec2 } from "./types";
-import { ZERO_POSE } from "./types";
+import type { Bone, Doc, Easing, Key, Pose, Vec2 } from "./types";
+import { ZERO_POSE, DEFAULT_EASING } from "./types";
 
 export type Mat = [number, number, number, number, number, number];
 
@@ -146,7 +146,25 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-/** Linear interpolation between surrounding keyframes (holds outside range). */
+/** Curva de easing aplicada sobre o `t` normalizado (0 = chave origem, 1 = chave destino). */
+export function ease(t: number, easing?: Easing): number {
+  const e = easing ?? DEFAULT_EASING;
+  switch (e) {
+    case "ease-in":
+      return t * t;
+    case "ease-out":
+      return 1 - (1 - t) * (1 - t);
+    case "ease-in-out":
+      return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    case "step":
+      return 0;
+    default:
+      return t;
+  }
+}
+
+/** Interpolação entre chaveframes (mantém fora do intervalo).
+ * O easing da chave de origem (`a`) é aplicado ao `t` do segmento. */
 export function sampleTrack(keys: Key[], frame: number): Pose {
   if (!keys || keys.length === 0) return { ...ZERO_POSE };
   const sorted = [...keys].sort((a, b) => a.frame - b.frame);
@@ -158,7 +176,8 @@ export function sampleTrack(keys: Key[], frame: number): Pose {
     const b = sorted[i + 1];
     if (frame >= a.frame && frame <= b.frame) {
       const span = b.frame - a.frame;
-      const t = span <= 0 ? 1 : (frame - a.frame) / span;
+      const tt = span <= 0 ? 1 : (frame - a.frame) / span;
+      const t = ease(tt, a.easing);
       return {
         dx: lerp(a.dx, b.dx, t),
         dy: lerp(a.dy, b.dy, t),

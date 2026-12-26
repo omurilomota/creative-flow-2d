@@ -58,8 +58,20 @@ export interface Pose {
   scaleY: number;
 }
 
+export type Easing = "linear" | "ease-in" | "ease-out" | "ease-in-out" | "step";
+
+export const EASINGS: Easing[] = ["linear", "ease-in", "ease-out", "ease-in-out", "step"];
+
+export function isEasing(v: unknown): v is Easing {
+  return typeof v === "string" && EASINGS.includes(v as Easing);
+}
+
+export const DEFAULT_EASING: Easing = "linear";
+
 export interface Key extends Pose {
   frame: number;
+  /** Curva de interpolação do segmento que sai desta chave (padrão: linear). */
+  easing?: Easing;
 }
 
 export interface Track {
