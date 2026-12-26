@@ -13,7 +13,7 @@ import {
   setLayerPivot,
   upsertKey,
 } from "./document";
-import { degToRad, distance, docToLocal, localAngle, restLocal } from "./transform";
+import { degToRad, distance, docToLocal, localAngle, mul, restLocal } from "./transform";
 
 export type DemoVariant = "rigged" | "parts" | "fight";
 
@@ -279,13 +279,13 @@ function buildFightDoc(): Doc {
     y: FIGHT.head.cy,
   });
   const bShoulderL = boneBetween("Ombro esquerdo", body.id, bodyRest, FIGHT.armL.origin, FIGHT.armL.end);
-  const bElbowL = boneBetween("Cotovelo esquerdo", bShoulderL.id, restLocal(bShoulderL), FIGHT.gloveL.origin, FIGHT.gloveL.end);
+  const bElbowL = boneBetween("Cotovelo esquerdo", bShoulderL.id, mul(bodyRest, restLocal(bShoulderL)), FIGHT.gloveL.origin, FIGHT.gloveL.end);
   const bShoulderR = boneBetween("Ombro direito", body.id, bodyRest, FIGHT.armR.origin, FIGHT.armR.end);
-  const bElbowR = boneBetween("Cotovelo direito", bShoulderR.id, restLocal(bShoulderR), FIGHT.gloveR.origin, FIGHT.gloveR.end);
+  const bElbowR = boneBetween("Cotovelo direito", bShoulderR.id, mul(bodyRest, restLocal(bShoulderR)), FIGHT.gloveR.origin, FIGHT.gloveR.end);
   const bHipL = boneBetween("Quadril esquerdo", body.id, bodyRest, FIGHT.legL.origin, FIGHT.legL.end);
-  const bKneeL = boneBetween("Joelho esquerdo", bHipL.id, restLocal(bHipL), FIGHT.shoeL.origin, FIGHT.shoeL.end);
+  const bKneeL = boneBetween("Joelho esquerdo", bHipL.id, mul(bodyRest, restLocal(bHipL)), FIGHT.shoeL.origin, FIGHT.shoeL.end);
   const bHipR = boneBetween("Quadril direito", body.id, bodyRest, FIGHT.legR.origin, FIGHT.legR.end);
-  const bKneeR = boneBetween("Joelho direito", bHipR.id, restLocal(bHipR), FIGHT.shoeR.origin, FIGHT.shoeR.end);
+  const bKneeR = boneBetween("Joelho direito", bHipR.id, mul(bodyRest, restLocal(bHipR)), FIGHT.shoeR.origin, FIGHT.shoeR.end);
   doc.bones.push(bNeck, bShoulderL, bElbowL, bShoulderR, bElbowR, bHipL, bKneeL, bHipR, bKneeR);
 
   const bind = (layer: Layer, bone: Bone, pivot: Vec2) => {

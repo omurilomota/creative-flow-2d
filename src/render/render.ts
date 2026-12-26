@@ -228,7 +228,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, p: SceneParams): void {
   // Pivots
   for (const pv of p.pivots) {
     const c = S(pv.docPoint);
-    const r = pv.active ? 7 : 5.5;
+    const r = pv.active ? 5 : 4;
     const color = pv.active ? "#eab308" : "#f97316";
     ctx.save();
     ctx.strokeStyle = color;
@@ -244,7 +244,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, p: SceneParams): void {
     ctx.stroke();
     ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.arc(c.x, c.y, 1.8, 0, TAU);
+    ctx.arc(c.x, c.y, 1.2, 0, TAU);
     ctx.fill();
     ctx.restore();
   }
@@ -280,7 +280,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, p: SceneParams): void {
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.arc(o.x, o.y, sb.selected ? 4.5 : 3.5, 0, TAU);
+    ctx.arc(o.x, o.y, sb.selected ? 3 : 2.5, 0, TAU);
     ctx.fillStyle = sb.selected ? "#ffffff" : "#eab308";
     ctx.fill();
     ctx.lineWidth = 1.5;

@@ -67,24 +67,26 @@ function LayerRow({
       )}
     >
       <div className="flex items-center gap-0.5">
-        <IconBtn
-          title={layer.visible ? "Ocultar camada" : "Exibir camada"}
-          onClick={(e) => {
-            e.stopPropagation();
-            toggleLayerVisible(layer.id);
-          }}
-        >
-          {layer.visible ? <Eye size={14} className="text-ink" /> : <EyeOff size={14} className="text-dim" />}
-        </IconBtn>
-        <IconBtn
-          title={layer.locked ? "Desbloquear camada" : "Bloquear camada"}
-          onClick={(e) => {
-            e.stopPropagation();
-            toggleLayerLocked(layer.id);
-          }}
-        >
-          {layer.locked ? <Lock size={13} className="text-accent" /> : <LockOpen size={13} className="text-dim" />}
-        </IconBtn>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <IconBtn
+            title={layer.visible ? "Ocultar camada" : "Exibir camada"}
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleLayerVisible(layer.id);
+            }}
+          >
+            {layer.visible ? <Eye size={14} className="text-ink" /> : <EyeOff size={14} className="text-dim" />}
+          </IconBtn>
+          <IconBtn
+            title={layer.locked ? "Desbloquear camada" : "Bloquear camada"}
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleLayerLocked(layer.id);
+            }}
+          >
+            {layer.locked ? <Lock size={13} className="text-accent" /> : <LockOpen size={13} className="text-dim" />}
+          </IconBtn>
+        </div>
         {editing ? (
           <input
             autoFocus
