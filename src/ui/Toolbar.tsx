@@ -17,23 +17,21 @@ const TOOLS: { id: ToolId; icon: LucideIcon; label: string; key: string; groupSt
 export function Toolbar() {
   const app = useApp();
   return (
-    <div className="flex w-12 shrink-0 flex-col items-center gap-1 border-r border-edge bg-panel py-2">
+    <div className="flex w-12 shrink-0 flex-col items-center gap-1 border-r border-2 border-edge bg-panel py-2">
       {TOOLS.map((t) => {
         const Icon = t.icon;
         const active = app.tool === t.id;
         return (
           <div key={t.id} className="w-full">
-            {t.groupStart && <div className="mx-auto mb-1 h-px w-6 bg-edge" />}
+            {t.groupStart && <div className="mx-auto mb-1 h-[2px] w-6 bg-edge2" />}
             <div className="flex w-full justify-center">
               <button
                 type="button"
                 title={`${t.label} (${t.key})`}
                 onClick={() => setTool(t.id)}
                 className={cn(
-                  "focus-ring grid h-9 w-9 place-items-center rounded-xl transition-colors",
-                  active
-                    ? "bg-accent/15 text-accent ring-1 ring-accent/40"
-                    : "text-muted hover:bg-panel2 hover:text-ink",
+                  "focus-ring grid h-8 w-8 place-items-center rounded-none border-2 border-edge bg-transparent text-muted shadow-industrial hover:bg-[#0a0a0a] hover:text-ink",
+                  active && "bg-accent text-[#050505] border-accent shadow-industrial",
                 )}
               >
                 <Icon size={17} strokeWidth={1.9} />
@@ -42,12 +40,12 @@ export function Toolbar() {
           </div>
         );
       })}
-      <div className="my-1 h-px w-6 bg-edge" />
+      <div className="my-1 h-[2px] w-6 bg-edge2" />
       <button
         type="button"
         title="Ajustar o documento à tela (F)"
         onClick={() => fitView()}
-        className="focus-ring grid h-9 w-9 place-items-center rounded-xl text-muted transition-colors hover:bg-panel2 hover:text-ink"
+        className="focus-ring grid h-8 w-8 place-items-center rounded-none border-2 border-edge bg-transparent text-muted shadow-industrial hover:bg-[#0a0a0a] hover:text-ink"
       >
         <Maximize size={16} strokeWidth={1.9} />
       </button>

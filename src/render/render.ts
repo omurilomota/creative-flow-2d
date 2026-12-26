@@ -142,9 +142,9 @@ function checkerPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
   if (cached) return cached;
   const tile = createCanvas(16, 16);
   const t = ctx2d(tile);
-  t.fillStyle = "#1b2029";
+  t.fillStyle = "#0a0a0a";
   t.fillRect(0, 0, 16, 16);
-  t.fillStyle = "#252c38";
+  t.fillStyle = "#111111";
   t.fillRect(0, 0, 8, 8);
   t.fillRect(8, 8, 8, 8);
   const pat = ctx.createPattern(tile, "repeat");
@@ -163,15 +163,12 @@ export function drawScene(ctx: CanvasRenderingContext2D, p: SceneParams): void {
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cssW, cssH);
-  ctx.fillStyle = "#0a0c11";
+  ctx.fillStyle = "#050505";
   ctx.fillRect(0, 0, cssW, cssH);
 
-  // Artboard: soft shadow + transparent checkerboard
+  // Artboard: placa escura plana, sem sombra difusa
   ctx.save();
-  ctx.shadowColor = "rgba(0,0,0,0.55)";
-  ctx.shadowBlur = 26;
-  ctx.shadowOffsetY = 8;
-  ctx.fillStyle = "#161a23";
+  ctx.fillStyle = "#0f0f0f";
   ctx.fillRect(rx, ry, rw, rh);
   ctx.restore();
 
@@ -180,7 +177,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, p: SceneParams): void {
   ctx.rect(rx, ry, rw, rh);
   ctx.clip();
   const pat = checkerPattern(ctx);
-  ctx.fillStyle = pat ?? "#1b2029";
+  ctx.fillStyle = pat ?? "#0a0a0a";
   ctx.fillRect(rx, ry, rw, rh);
 
   // Scene content in document space
@@ -197,12 +194,12 @@ export function drawScene(ctx: CanvasRenderingContext2D, p: SceneParams): void {
 
   // Artboard frame
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = "rgba(255,255,255,0.14)";
-  ctx.strokeRect(rx + 0.5, ry + 0.5, Math.max(0, rw - 1), Math.max(0, rh - 1));
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#444444";
+  ctx.strokeRect(rx + 1, ry + 1, Math.max(0, rw - 2), Math.max(0, rh - 2));
 
   // Focus crosshair on the artboard edges
-  ctx.strokeStyle = "rgba(255,255,255,0.05)";
+  ctx.strokeStyle = "#333333";
   ctx.beginPath();
   ctx.moveTo(0, ry + rh / 2);
   ctx.lineTo(rx, ry + rh / 2);
@@ -219,11 +216,11 @@ export function drawScene(ctx: CanvasRenderingContext2D, p: SceneParams): void {
     const a = S({ x: p.selection.x, y: p.selection.y });
     const b = S({ x: p.selection.x + p.selection.w, y: p.selection.y + p.selection.h });
     ctx.save();
-    ctx.fillStyle = "rgba(124,140,255,0.10)";
+    ctx.fillStyle = "rgba(234,179,8,0.20)";
     ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
     ctx.setLineDash([5, 4]);
     ctx.lineWidth = 1.5;
-    ctx.strokeStyle = "#aab4ff";
+    ctx.strokeStyle = "#eab308";
     ctx.strokeRect(a.x + 0.5, a.y + 0.5, b.x - a.x - 1, b.y - a.y - 1);
     ctx.restore();
   }
@@ -232,7 +229,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, p: SceneParams): void {
   for (const pv of p.pivots) {
     const c = S(pv.docPoint);
     const r = pv.active ? 7 : 5.5;
-    const color = pv.active ? "#ffd08a" : "#f2b45f";
+    const color = pv.active ? "#eab308" : "#f97316";
     ctx.save();
     ctx.strokeStyle = color;
     ctx.lineWidth = pv.active ? 2 : 1.6;
@@ -276,30 +273,26 @@ export function drawScene(ctx: CanvasRenderingContext2D, p: SceneParams): void {
     ctx.lineTo(t.x, t.y);
     ctx.lineTo(sx - nx * hw, sy - ny * hw);
     ctx.closePath();
-    ctx.fillStyle = sb.selected
-      ? "rgba(124,140,255,0.42)"
-      : sb.hovered
-        ? "rgba(70,211,194,0.32)"
-        : "rgba(70,211,194,0.20)";
+    ctx.fillStyle = sb.selected ? "#eab308" : sb.hovered ? "rgba(249,115,22,0.45)" : "rgba(249,115,22,0.30)";
     ctx.fill();
     ctx.lineWidth = sb.selected ? 2 : 1.4;
-    ctx.strokeStyle = sb.selected ? "#bcc6ff" : "rgba(70,211,194,0.95)";
+    ctx.strokeStyle = sb.selected ? "#eab308" : "#f97316";
     ctx.stroke();
 
     ctx.beginPath();
     ctx.arc(o.x, o.y, sb.selected ? 4.5 : 3.5, 0, TAU);
-    ctx.fillStyle = sb.selected ? "#eef1f8" : "#46d3c2";
+    ctx.fillStyle = sb.selected ? "#ffffff" : "#eab308";
     ctx.fill();
     ctx.lineWidth = 1.5;
-    ctx.strokeStyle = "rgba(8,10,14,0.85)";
+    ctx.strokeStyle = "#050505";
     ctx.stroke();
 
     if (sb.selected) {
       ctx.beginPath();
       ctx.arc(t.x, t.y, 4, 0, TAU);
-      ctx.fillStyle = "#bcc6ff";
+      ctx.fillStyle = "#eab308";
       ctx.fill();
-      ctx.strokeStyle = "rgba(8,10,14,0.85)";
+      ctx.strokeStyle = "#050505";
       ctx.stroke();
     }
     ctx.restore();
@@ -313,8 +306,8 @@ export function drawScene(ctx: CanvasRenderingContext2D, p: SceneParams): void {
     ctx.setLineDash([5, 4]);
     ctx.lineWidth = 1.5;
     if (p.draft.kind === "select") {
-      ctx.fillStyle = "rgba(124,140,255,0.10)";
-      ctx.strokeStyle = "#aab4ff";
+      ctx.fillStyle = "rgba(234,179,8,0.20)";
+      ctx.strokeStyle = "#eab308";
       const x = Math.min(a.x, b.x);
       const y = Math.min(a.y, b.y);
       const w = Math.abs(b.x - a.x);
@@ -322,7 +315,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, p: SceneParams): void {
       ctx.fillRect(x, y, w, h);
       ctx.strokeRect(x + 0.5, y + 0.5, w, h);
     } else {
-      ctx.strokeStyle = "#46d3c2";
+      ctx.strokeStyle = "#f97316";
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(b.x, b.y);
@@ -330,7 +323,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, p: SceneParams): void {
       ctx.setLineDash([]);
       ctx.beginPath();
       ctx.arc(a.x, a.y, 4, 0, TAU);
-      ctx.fillStyle = "rgba(70,211,194,0.9)";
+      ctx.fillStyle = "#f97316";
       ctx.fill();
       ctx.beginPath();
       ctx.arc(b.x, b.y, 3.5, 0, TAU);

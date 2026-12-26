@@ -15,7 +15,7 @@ import {
 } from "./document";
 import { degToRad, distance, docToLocal, localAngle, restLocal } from "./transform";
 
-export type DemoVariant = "rigged" | "parts";
+export type DemoVariant = "rigged" | "parts" | "fight";
 
 /** Document-space rest geometry of the mascot. */
 export const DEMO = {
@@ -58,6 +58,49 @@ export const DEMO_SHEET_OFFSET: Record<string, Vec2> = {
   legL: { x: -219, y: -45 },
   legR: { x: -157, y: -45 },
 };
+
+/**
+ * Document-space rest geometry of the fighting-game fighter.
+ * O lutador fica em pé, virado para a direita (pronto para lutar),
+ * dentro do documento 640×640.
+ */
+export const FIGHT = {
+  head: { cx: 380, cy: 166, rx: 30, ry: 28, neck: { x: 380, y: 200 } as Vec2 },
+  torso: {
+    x: 342,
+    y: 196,
+    w: 76,
+    h: 140,
+    neck: { x: 380, y: 200 } as Vec2,
+    pelvis: { x: 380, y: 336 } as Vec2,
+    shoulderL: { x: 350, y: 214 } as Vec2,
+    shoulderR: { x: 410, y: 214 } as Vec2,
+    hipL: { x: 360, y: 334 } as Vec2,
+    hipR: { x: 400, y: 334 } as Vec2,
+  },
+  armL: { origin: { x: 350, y: 214 } as Vec2, end: { x: 328, y: 300 } as Vec2, width: 24 },
+  armR: { origin: { x: 410, y: 214 } as Vec2, end: { x: 432, y: 300 } as Vec2, width: 24 },
+  gloveL: { origin: { x: 328, y: 300 } as Vec2, end: { x: 306, y: 320 } as Vec2, width: 20 },
+  gloveR: { origin: { x: 432, y: 300 } as Vec2, end: { x: 454, y: 320 } as Vec2, width: 20 },
+  legL: { origin: { x: 360, y: 334 } as Vec2, end: { x: 356, y: 434 } as Vec2, width: 28 },
+  legR: { origin: { x: 400, y: 334 } as Vec2, end: { x: 406, y: 434 } as Vec2, width: 28 },
+  shoeL: { origin: { x: 356, y: 434 } as Vec2, end: { x: 336, y: 454 } as Vec2, width: 22 },
+  shoeR: { origin: { x: 406, y: 434 } as Vec2, end: { x: 434, y: 454 } as Vec2, width: 22 },
+} as const;
+
+/** Raster ids referenced by the fighting-game demo document. */
+export const FIGHT_RASTER = {
+  head: "demo_raster_fight_head",
+  torso: "demo_raster_fight_torso",
+  armL: "demo_raster_fight_arm_l",
+  armR: "demo_raster_fight_arm_r",
+  gloveL: "demo_raster_fight_glove_l",
+  gloveR: "demo_raster_fight_glove_r",
+  legL: "demo_raster_fight_leg_l",
+  legR: "demo_raster_fight_leg_r",
+  shoeL: "demo_raster_fight_shoe_l",
+  shoeR: "demo_raster_fight_shoe_r",
+} as const;
 
 function boneBetween(
   name: string,
@@ -130,11 +173,158 @@ const LEG_R_KEYS: Tuple[] = [
   [23, 0, 0, 0, 1, 1],
 ];
 
+/* ------------------------------------------------------------------ fight */
+
+/** Idle: leve oscilação do tronco e braços (loop nos quadros 0-23). */
+const FIGHT_BODY_KEYS: Tuple[] = [
+  [0, 0, 0, 0, 1, 1],
+  [6, 0, -4, 1.5, 1, 1],
+  [12, 0, 0, 0, 1, 1],
+  [18, 0, -4, -1.5, 1, 1],
+  [23, 0, 0, 0, 1, 1],
+  [24, 0, 0, 0, 1, 1],
+  [30, 6, 0, 5, 1, 1],
+  [33, 4, 0, 2, 1, 1],
+  [35, 0, 0, 0, 1, 1],
+  [36, 0, 0, 0, 1, 1],
+  [42, 0, -2, 0, 1, 1],
+  [47, 0, 0, 0, 1, 1],
+];
+const FIGHT_HEAD_KEYS: Tuple[] = [
+  [0, 0, 0, 0, 1, 1],
+  [6, 0, 0, -3, 1, 1],
+  [12, 0, 0, 0, 1, 1],
+  [18, 0, 0, 3, 1, 1],
+  [23, 0, 0, 0, 1, 1],
+];
+const FIGHT_ARM_L_KEYS: Tuple[] = [
+  [0, 0, 0, 0, 1, 1],
+  [6, 0, 0, -4, 1, 1],
+  [12, 0, 0, 0, 1, 1],
+  [18, 0, 0, 4, 1, 1],
+  [23, 0, 0, 0, 1, 1],
+  [36, 0, 0, 0, 1, 1],
+  [42, 0, 0, 16, 1, 1],
+  [47, 0, 0, 0, 1, 1],
+];
+const FIGHT_ARM_R_KEYS: Tuple[] = [
+  [0, 0, 0, 0, 1, 1],
+  [24, 0, 0, 0, 1, 1],
+  [27, 0, 0, -24, 1, 1],
+  [30, 0, 0, -62, 1, 1],
+  [33, 0, 0, -30, 1, 1],
+  [35, 0, 0, 0, 1, 1],
+];
+/** Soco: braço direito (ombro + cotovelo) se estende para a direita e retorna (quadros 24-35). */
+const FIGHT_PUNCH_KEYS: Tuple[] = [
+  [24, 0, 0, 0, 1, 1],
+  [27, 0, 0, 12, 1, 1],
+  [30, 0, 0, 48, 1, 1],
+  [33, 0, 0, 22, 1, 1],
+  [35, 0, 0, 0, 1, 1],
+];
+const FIGHT_HIP_L_KEYS: Tuple[] = [
+  [0, 0, 0, 0, 1, 1],
+  [6, 0, 0, -2, 1, 1],
+  [12, 0, 0, 0, 1, 1],
+  [18, 0, 0, 2, 1, 1],
+  [23, 0, 0, 0, 1, 1],
+];
+const FIGHT_HIP_R_KEYS: Tuple[] = [
+  [0, 0, 0, 0, 1, 1],
+  [6, 0, 0, 2, 1, 1],
+  [12, 0, 0, 0, 1, 1],
+  [18, 0, 0, -2, 1, 1],
+  [23, 0, 0, 0, 1, 1],
+  [36, 0, 0, 0, 1, 1],
+  [39, 0, 0, -30, 1, 1],
+  [42, 0, 0, -56, 1, 1],
+  [45, 0, 0, -24, 1, 1],
+  [47, 0, 0, 0, 1, 1],
+];
+/** Chute: perna direita (quadril + joelho) sobe e retorna (quadros 36-47). */
+const FIGHT_KICK_KEYS: Tuple[] = [
+  [36, 0, 0, 0, 1, 1],
+  [39, 0, 0, 18, 1, 1],
+  [42, 0, 0, 52, 1, 1],
+  [45, 0, 0, 26, 1, 1],
+  [47, 0, 0, 0, 1, 1],
+];
+
+function buildFightDoc(): Doc {
+  const doc = createDoc({ name: "Lutador — jogo de luta", width: 640, height: 640, fps: 12, duration: 48, loop: true });
+
+  const legL = insertLayer(doc, newLayer("Perna esquerda", { image: FIGHT_RASTER.legL }));
+  const shoeL = insertLayer(doc, newLayer("Tênis esquerdo", { image: FIGHT_RASTER.shoeL }));
+  const legR = insertLayer(doc, newLayer("Perna direita", { image: FIGHT_RASTER.legR }));
+  const shoeR = insertLayer(doc, newLayer("Tênis direito", { image: FIGHT_RASTER.shoeR }));
+  const torso = insertLayer(doc, newLayer("Tronco", { image: FIGHT_RASTER.torso }));
+  const armL = insertLayer(doc, newLayer("Braço esquerdo", { image: FIGHT_RASTER.armL }));
+  const gloveL = insertLayer(doc, newLayer("Luva esquerda", { image: FIGHT_RASTER.gloveL }));
+  const armR = insertLayer(doc, newLayer("Braço direito", { image: FIGHT_RASTER.armR }));
+  const gloveR = insertLayer(doc, newLayer("Luva direita (soco)", { image: FIGHT_RASTER.gloveR }));
+  const head = insertLayer(doc, newLayer("Cabeça", { image: FIGHT_RASTER.head }));
+
+  const body = newBone("Corpo", {
+    x: FIGHT.torso.pelvis.x,
+    y: FIGHT.torso.pelvis.y,
+    rotation: -Math.PI / 2,
+    length: distance(FIGHT.torso.pelvis, FIGHT.torso.neck),
+  });
+  doc.bones.push(body);
+  const bodyRest = restLocal(body);
+
+  const bNeck = boneBetween("Pescoço", body.id, bodyRest, FIGHT.torso.neck, {
+    x: FIGHT.head.cx,
+    y: FIGHT.head.cy,
+  });
+  const bShoulderL = boneBetween("Ombro esquerdo", body.id, bodyRest, FIGHT.armL.origin, FIGHT.armL.end);
+  const bElbowL = boneBetween("Cotovelo esquerdo", bShoulderL.id, restLocal(bShoulderL), FIGHT.gloveL.origin, FIGHT.gloveL.end);
+  const bShoulderR = boneBetween("Ombro direito", body.id, bodyRest, FIGHT.armR.origin, FIGHT.armR.end);
+  const bElbowR = boneBetween("Cotovelo direito", bShoulderR.id, restLocal(bShoulderR), FIGHT.gloveR.origin, FIGHT.gloveR.end);
+  const bHipL = boneBetween("Quadril esquerdo", body.id, bodyRest, FIGHT.legL.origin, FIGHT.legL.end);
+  const bKneeL = boneBetween("Joelho esquerdo", bHipL.id, restLocal(bHipL), FIGHT.shoeL.origin, FIGHT.shoeL.end);
+  const bHipR = boneBetween("Quadril direito", body.id, bodyRest, FIGHT.legR.origin, FIGHT.legR.end);
+  const bKneeR = boneBetween("Joelho direito", bHipR.id, restLocal(bHipR), FIGHT.shoeR.origin, FIGHT.shoeR.end);
+  doc.bones.push(bNeck, bShoulderL, bElbowL, bShoulderR, bElbowR, bHipL, bKneeL, bHipR, bKneeR);
+
+  const bind = (layer: Layer, bone: Bone, pivot: Vec2) => {
+    markPart(doc, layer.id, true);
+    setLayerPivot(doc, layer.id, pivot);
+    bindLayer(doc, layer.id, bone.id);
+  };
+  bind(torso, body, FIGHT.torso.pelvis);
+  bind(head, bNeck, FIGHT.torso.neck);
+  bind(armL, bShoulderL, FIGHT.armL.origin);
+  bind(gloveL, bElbowL, FIGHT.gloveL.origin);
+  bind(armR, bShoulderR, FIGHT.armR.origin);
+  bind(gloveR, bElbowR, FIGHT.gloveR.origin);
+  bind(legL, bHipL, FIGHT.legL.origin);
+  bind(shoeL, bKneeL, FIGHT.shoeL.origin);
+  bind(legR, bHipR, FIGHT.legR.origin);
+  bind(shoeR, bKneeR, FIGHT.shoeR.origin);
+
+  keyframes(doc, body.id, FIGHT_BODY_KEYS);
+  keyframes(doc, bNeck.id, FIGHT_HEAD_KEYS);
+  keyframes(doc, bShoulderL.id, FIGHT_ARM_L_KEYS);
+  keyframes(doc, bShoulderR.id, FIGHT_ARM_R_KEYS);
+  keyframes(doc, bElbowR.id, FIGHT_PUNCH_KEYS);
+  keyframes(doc, bHipL.id, FIGHT_HIP_L_KEYS);
+  keyframes(doc, bHipR.id, FIGHT_HIP_R_KEYS);
+  keyframes(doc, bKneeR.id, FIGHT_KICK_KEYS);
+
+  return doc;
+}
+
 export function buildDemoDoc(variant: DemoVariant): Doc {
   if (variant === "parts") {
     const doc = createDoc({ name: "Mascote — partes para montar", width: 640, height: 640 });
     insertLayer(doc, newLayer("Arte", { image: DEMO_RASTER.sheet }));
     return doc;
+  }
+
+  if (variant === "fight") {
+    return buildFightDoc();
   }
 
   const doc = createDoc({ name: "Mascote — exemplo animado", width: 640, height: 640, fps: 12, duration: 24 });

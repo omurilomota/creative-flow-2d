@@ -81,7 +81,7 @@ const PART_NAMES = ["Cabeça", "Tronco", "Braço esquerdo", "Braço direito", "P
 
 function EmptyNote({ children }: { children: React.ReactNode }) {
   return (
-    <p className="rounded-xl border border-dashed border-edge px-4 py-5 text-center text-[12px] leading-relaxed text-muted">
+    <p className="border-2 border-dashed border-edge px-4 py-5 text-center text-[12px] leading-relaxed text-muted font-mono">
       {children}
     </p>
   );
@@ -115,7 +115,7 @@ function ArtPanel() {
           <Label>Tamanho da arte (px)</Label>
           <div className="flex items-center gap-1.5">
             <NumField
-              label="L"
+              label="Largura"
               value={size.w}
               min={LIMITS.minSize}
               max={LIMITS.maxSize}
@@ -124,7 +124,7 @@ function ArtPanel() {
               onChange={(v) => setSize((p) => ({ ...p, w: Math.round(v) }))}
             />
             <NumField
-              label="A"
+              label="Altura"
               value={size.h}
               min={LIMITS.minSize}
               max={LIMITS.maxSize}
@@ -133,7 +133,7 @@ function ArtPanel() {
               onChange={(v) => setSize((p) => ({ ...p, h: Math.round(v) }))}
             />
             <Btn
-              variant="soft"
+              variant="outline"
               disabled={!changed || !valid}
               onClick={() => applyDocSize(size.w, size.h)}
               title="Aplicar o novo tamanho (mantém a arte ancorada no canto superior esquerdo)"
@@ -141,11 +141,11 @@ function ArtPanel() {
               Aplicar
             </Btn>
           </div>
-          <p className="text-[10.5px] leading-relaxed text-dim">
+          <p className="text-[10.5px] leading-relaxed text-dim font-mono">
             Redimensionar pode cortar a arte nas bordas. Ctrl+Z desfaz.
           </p>
         </div>
-        <label className="flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-edge2 px-2.5 text-[12px] transition-colors hover:bg-panel2">
+        <label className="flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-none border-2 border-edge2 px-2.5 text-[11px] font-mono uppercase text-dim transition-colors hover:bg-[#0a0a0a]">
           <ImageIcon size={14} />
           Importar PNG como camada
           <input
@@ -163,20 +163,20 @@ function ArtPanel() {
 
       <Panel title="Desenho" icon={<Activity size={13} />}>
         <Hint>
-          <span>
+          <span className="font-mono">
             <b className="text-ink">Pincel (B)</b> para traços suaves, <b className="text-ink">Lápis (L)</b>{" "}
             para pixels nítidos e <b className="text-ink">Borracha (E)</b> para apagar. O fundo é
             transparente.
           </span>
         </Hint>
         <Hint>
-          <span>
+          <span className="font-mono">
             Desenhe cada parte do personagem em uma <b className="text-ink">camada separada</b> — ou
             desenhe tudo junto e separe depois com a seleção retangular.
           </span>
         </Hint>
         <Hint>
-          <span>
+          <span className="font-mono">
             Roda do mouse = zoom no cursor. <b className="text-ink">Mover a tela (H)</b> ou botão do meio do
             mouse = arrastar a tela. <Kbd>F</Kbd> ajusta à tela.
           </span>
@@ -197,9 +197,9 @@ function LayersStepPanel() {
       <Panel title="Seleção retangular" icon={<SquareDashed size={13} />}>
         {app.selection ? (
           <>
-            <div className="flex items-center justify-between text-[11.5px] text-muted">
+            <div className="flex items-center justify-between text-[11px] text-muted font-mono">
               <span>Retângulo selecionado</span>
-              <span className="text-ink tabular-nums">
+              <span className="text-ink tabular-nums font-mono">
                 {app.selection.w}×{app.selection.h} px
               </span>
             </div>
@@ -215,15 +215,15 @@ function LayersStepPanel() {
                 Cancelar seleção
               </Btn>
             </div>
-            <p className="text-[10.5px] leading-relaxed text-dim">
-              A parte é recortada da camada {layer ? `“${layer.name}”` : "ativa"} para uma nova camada,
-              já marcada como parte. O desenho original é preservado: Ctrl+Z desfaz.
+            <p className="text-[10.5px] leading-relaxed text-dim font-mono">
+              A parte é recortada da camada {layer ? `“${layer.name}”` : "ativa"} para uma nova camada, já
+              marcada como parte. O desenho original é preservado: Ctrl+Z desfaz.
             </p>
           </>
         ) : (
           <>
             <Hint>
-              <span>
+              <span className="font-mono">
                 Escolha <b className="text-ink">Seleção (S)</b> e arraste um retângulo ao redor de uma parte
                 na tela. Depois clique em “Separar em nova camada”.
               </span>
@@ -240,18 +240,14 @@ function LayersStepPanel() {
         {layer ? (
           <>
             <div className="flex items-center gap-2">
-              <span className="min-w-0 flex-1 truncate text-[12px] text-ink">{layer.name}</span>
+              <span className="min-w-0 flex-1 truncate text-[12px] text-ink font-mono">{layer.name}</span>
               {layer.isPart && (
-                <span className="shrink-0 rounded bg-warn/15 px-1.5 py-0.5 text-[9.5px] font-semibold text-warn uppercase">
+                <span className="shrink-0 rounded-none border-2 border-accent2 text-accent2 px-1.5 py-0.5 text-[9px] font-mono uppercase">
                   parte
                 </span>
               )}
             </div>
-            <Btn
-              variant={layer.isPart ? "soft" : "outline"}
-              className="w-full"
-              onClick={() => setLayerPart(layer.id, !layer.isPart)}
-            >
+            <Btn variant="outline" className="w-full" onClick={() => setLayerPart(layer.id, !layer.isPart)}>
               <Puzzle size={13} />
               {layer.isPart ? "É uma parte do personagem" : "Marcar como parte do personagem"}
             </Btn>
@@ -281,13 +277,13 @@ function LayersStepPanel() {
 
       <Panel title="Organização" icon={<Info size={15} />}>
         <Hint>
-          <span>
+          <span className="font-mono">
             No painel <b className="text-ink">Camadas</b> abaixo: olho exibe/oculta, cadeado bloqueia, duplo
             clique renomeia, setas reordenam. Camadas de baixo ficam atrás.
           </span>
         </Hint>
         <Hint>
-          <span>
+          <span className="font-mono">
             O PNG importado entra como uma nova camada centralizada, na posição original dos pixels.
           </span>
         </Hint>
@@ -312,8 +308,8 @@ function PartRow({
   return (
     <div
       className={cn(
-        "rounded-xl border p-2 transition-colors",
-        active ? "border-accent/60 bg-panel2" : "border-edge bg-panel2/60",
+        "border-2 border-edge p-2 transition-colors",
+        active ? "border-accent bg-[#1a1a1a]" : "border-transparent hover:bg-[#0a0a0a]",
       )}
     >
       <div className="flex items-center gap-1.5">
@@ -322,15 +318,15 @@ function PartRow({
           title={layer.isPart ? "Desmarcar como parte" : "Marcar como parte"}
           onClick={() => setLayerPart(layer.id, !layer.isPart)}
           className={cn(
-            "grid h-6 w-6 shrink-0 place-items-center rounded-md transition-colors hover:bg-panel3",
-            layer.isPart ? "text-warn" : "text-dim",
+            "grid h-6 w-6 shrink-0 place-items-center rounded-none border-2 border-edge text-dim hover:bg-[#0a0a0a] hover:text-ink",
+            layer.isPart ? "border-accent2 text-accent2" : "border-edge text-dim",
           )}
         >
           <Puzzle size={13} />
         </button>
         <button
           type="button"
-          className="min-w-0 flex-1 truncate text-left text-[12px] text-ink hover:text-accent"
+          className="min-w-0 flex-1 truncate text-left text-[11px] font-mono text-ink hover:text-accent"
           title="Selecionar camada"
           onClick={() => selectLayer(layer.id)}
         >
@@ -338,16 +334,16 @@ function PartRow({
         </button>
         <span
           className={cn(
-            "shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase",
-            layer.pivot ? "bg-accent2/15 text-accent2" : "bg-panel3 text-dim",
+            "shrink-0 rounded-none border-2 px-1.5 py-0.5 text-[9px] font-mono uppercase",
+            layer.pivot ? "border-accent2 text-accent2" : "border-edge text-dim",
           )}
         >
           {layer.pivot ? "pivô" : "sem pivô"}
         </span>
         <span
           className={cn(
-            "shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase",
-            hasBone ? "bg-accent/15 text-accent" : "bg-panel3 text-dim",
+            "shrink-0 rounded-none border-2 px-1.5 py-0.5 text-[9px] font-mono uppercase",
+            hasBone ? "border-accent text-accent" : "border-edge text-dim",
           )}
         >
           {hasBone ? "osso" : "sem osso"}
@@ -391,7 +387,7 @@ function PartRow({
               Reancorar osso
             </button>
           )}
-          {hasBone && <span className="text-[10.5px] text-dim">→ {boneName}</span>}
+          {hasBone && <span className="text-[10.5px] text-dim font-mono">→ {boneName}</span>}
         </div>
       )}
     </div>
@@ -411,7 +407,7 @@ function PartsPanel() {
         title="Partes do personagem"
         icon={<Puzzle size={13} />}
         right={
-          <span className="text-[10.5px] text-dim tabular-nums">
+          <span className="text-[11px] text-dim tabular-nums font-mono">
             {withPivot}/{parts.length} pivôs · {withBone}/{parts.length} ossos
           </span>
         }
@@ -435,20 +431,20 @@ function PartsPanel() {
 
       <Panel title="Como preparar" icon={<Info size={13} />}>
         <Hint>
-          <span>
+          <span className="font-mono">
             Cada parte precisa de um <b className="text-ink">pivô</b> no ponto em que ela articula (ombro,
             quadril, pescoço). Escolha a ferramenta <b className="text-ink">Pivô (J)</b>, selecione a camada
             e clique no ponto.
           </span>
         </Hint>
         <Hint>
-          <span>
+          <span className="font-mono">
             O osso criado no pivô gira a parte em torno dele. As partes continuam editáveis: volte à Arte
             quando quiser — pivô, osso e animação são mantidos.
           </span>
         </Hint>
         <Hint>
-          <span>
+          <span className="font-mono">
             <b className="text-ink">Ainda unido?</b> Se uma parte está desenhada junto com o tronco, use a
             etapa Camadas para recortá-la com a seleção retangular.
           </span>
@@ -513,26 +509,24 @@ function RigPanel() {
       <Panel title="Hierarquia de ossos" icon={<Layers size={13} />}>
         {app.mode !== "rest" ? (
           <Hint tone="warn">
-            <span className="flex-1">
+            <span className="flex-1 font-mono">
               Você está no modo Animação. Para criar, mover ou redefinir ossos, volte ao{" "}
-              <b>modo Repouso</b>.
+              <b className="text-ink">modo Repouso</b>.
             </span>
-            <Btn variant="soft" onClick={() => setMode("rest")}>
+            <Btn variant="outline" onClick={() => setMode("rest")}>
               Repouso
             </Btn>
           </Hint>
         ) : (
           <Hint>
-            <span>
+            <span className="font-mono">
               Com a ferramenta <b className="text-ink">Osso (K)</b>, arraste do ponto de articulação até a
               ponta. Comece o arrasto na ponta de um osso existente para criar um filho.
             </span>
           </Hint>
         )}
         {rows.length === 0 ? (
-          <EmptyNote>
-            Nenhum osso ainda. Crie um osso no tronco: ele será a raiz do esqueleto.
-          </EmptyNote>
+          <EmptyNote>Nenhum osso ainda. Crie um osso no tronco: ele será a raiz do esqueleto.</EmptyNote>
         ) : (
           <div className="space-y-0.5">
             {rows.map(({ bone, depth }) => {
@@ -544,17 +538,15 @@ function RigPanel() {
                     type="button"
                     onClick={() => selectBone(bone.id)}
                     className={cn(
-                      "focus-ring flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 text-left text-[12px] transition-colors",
-                      isSel
-                        ? "bg-accent/20 text-ink ring-1 ring-accent/50"
-                        : "text-muted hover:bg-panel2 hover:text-ink",
+                      "focus-ring flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-none border-2 border-edge px-1.5 text-left text-[12px] font-mono transition-colors",
+                      isSel ? "border-accent bg-[#0a0a0a] text-ink" : "text-muted hover:bg-[#0a0a0a] hover:text-ink hover:border-edge2",
                     )}
                   >
-                    <Bone size={12} className={cn("shrink-0", isSel ? "text-accent" : "text-accent2/80")} />
+                    <Bone size={12} className={cn("shrink-0", isSel ? "text-accent" : "text-accent2")} />
                     <span className="truncate">{bone.name}</span>
                     {count > 0 && (
                       <span
-                        className="ml-auto shrink-0 rounded bg-panel3 px-1 text-[9.5px] text-dim"
+                        className="ml-auto shrink-0 rounded-none border-2 border-edge bg-[#1a1a1a] px-1 text-[9.5px] font-mono text-dim"
                         title={`${count} camada(s) vinculada(s)`}
                       >
                         {count} cam.
@@ -578,16 +570,16 @@ function RigPanel() {
       {selected && (
         <Panel title="Osso selecionado" icon={<Bone size={13} />}>
           <div className="flex items-center gap-2">
-            <span className="w-12 shrink-0 text-[11px] text-dim">Nome</span>
+            <span className="w-12 shrink-0 text-[11px] text-dim font-mono">Nome</span>
             <TextField value={selected.name} onChange={(v) => renameBone(selected.id, v)} />
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-12 shrink-0 text-[11px] text-dim">Pai</span>
+            <span className="w-12 shrink-0 text-[11px] text-dim font-mono">Pai</span>
             <select
               value={selected.parentId ?? ""}
               onChange={(e) => reparentBone(selected.id, e.target.value || null)}
               title="Osso pai na hierarquia (a posição de repouso é mantida)"
-              className="h-8 min-w-0 flex-1 rounded-lg border border-edge bg-void px-2 text-[12px] outline-none focus:border-accent/60"
+              className="h-8 min-w-0 flex-1 rounded-none border-2 border-edge bg-bg px-2 text-[11px] font-mono outline-none focus:border-accent"
             >
               <option value="">— nenhum (raiz) —</option>
               {doc.bones
@@ -618,7 +610,7 @@ function RigPanel() {
               digits={0}
             />
           </div>
-          <p className="text-[10.5px] leading-relaxed text-dim">
+          <p className="text-[10.5px] leading-relaxed text-dim font-mono">
             Origem no repouso: ({boneOriginText(doc, selected.id)}) px · Camadas vinculadas:{" "}
             {D.boundLayersOf(doc, selected.id).length === 0
               ? "nenhuma"
@@ -640,22 +632,24 @@ function RigPanel() {
           </EmptyNote>
         ) : unbound.length === 0 ? (
           <Hint>
-            <span>Todas as partes seguem um osso. Gire um osso no modo Animação para ver o resultado.</span>
+            <span className="font-mono">Todas as partes seguem um osso. Gire um osso no modo Animação para ver o resultado.</span>
           </Hint>
         ) : (
           <div className="space-y-1.5">
             {unbound.map((layer) => (
-              <div key={layer.id} className="rounded-xl border border-warn/35 bg-warn/8 p-2">
+              <div key={layer.id} className="border-2 border-accent bg-[#0d0a00] p-2">
                 <div className="flex items-center justify-between gap-2">
                   <button
                     type="button"
-                    className="min-w-0 flex-1 truncate text-left text-[11.5px] text-ink hover:text-accent"
+                    className="min-w-0 flex-1 truncate text-left text-[11.5px] font-mono text-ink hover:text-accent"
                     onClick={() => selectLayer(layer.id)}
                     title="Selecionar camada"
                   >
                     {layer.name}
                   </button>
-                  <span className="shrink-0 text-[9.5px] font-semibold text-warn/80 uppercase">sem osso</span>
+                  <span className="shrink-0 rounded-none border-2 border-accent text-accent px-1 py-0.5 text-[9.5px] font-mono uppercase">
+                    sem osso
+                  </span>
                 </div>
                 <div className="mt-1 flex items-center gap-1">
                   <select
@@ -664,7 +658,7 @@ function RigPanel() {
                       if (e.target.value) bindToBone(layer.id, e.target.value);
                     }}
                     title="Vincular esta parte a um osso existente"
-                    className="h-7 min-w-0 flex-1 rounded-md border border-edge bg-void px-1.5 text-[11.5px] outline-none focus:border-accent/60"
+                    className="h-7 min-w-0 flex-1 rounded-none border-2 border-edge bg-bg px-1.5 text-[11.5px] font-mono outline-none focus:border-accent"
                   >
                     <option value="">— escolher osso —</option>
                     {doc.bones.map((b) => (
@@ -713,12 +707,12 @@ function AnimPanel() {
       <Panel
         title="Poses dos ossos"
         icon={<Bone size={13} />}
-        right={<span className="text-[10.5px] text-dim tabular-nums">{keyFrames.length} quadros com chave</span>}
+        right={<span className="text-[10.5px] text-dim tabular-nums font-mono">{keyFrames.length} quadros com chave</span>}
       >
         {app.mode !== "anim" ? (
           <>
             <Hint>
-              <span>
+              <span className="font-mono">
                 As poses são editadas no modo <b className="text-ink">Animação</b>. No Repouso você ajusta a
                 arte e o esqueleto.
               </span>
@@ -739,13 +733,13 @@ function AnimPanel() {
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-1.5 text-[12px]">
                 <Bone size={13} className="shrink-0 text-accent" />
-                <span className="truncate text-ink">{bone.name}</span>
-                <span className="shrink-0 text-dim">· quadro {app.frame}</span>
+                <span className="truncate text-ink font-mono">{bone.name}</span>
+                <span className="shrink-0 text-dim font-mono">· quadro {app.frame}</span>
               </div>
               <span
                 className={cn(
-                  "shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase",
-                  hasKey ? "bg-accent2/15 text-accent2" : "bg-panel3 text-dim",
+                  "shrink-0 rounded-none border-2 px-1.5 py-0.5 text-[9px] font-mono uppercase",
+                  hasKey ? "border-accent2 text-accent2" : "border-edge text-dim",
                 )}
               >
                 {hasKey ? "com chave" : "interpolado"}
@@ -794,7 +788,7 @@ function AnimPanel() {
               />
             </div>
             <div className="flex items-center gap-2">
-              <span className="w-16 shrink-0 text-[11px] text-dim">Easing</span>
+              <span className="w-16 shrink-0 text-[11px] text-dim font-mono">Easing</span>
               <Seg
                 className="flex-1"
                 value={keyEasing}
@@ -828,7 +822,7 @@ function AnimPanel() {
               </Btn>
             </div>
             <Hint>
-              <span>
+              <span className="font-mono">
                 Arrastar um osso na tela grava a chave automaticamente neste quadro. Mova o playhead, gire
                 outros ossos e crie novas poses.
               </span>
@@ -848,7 +842,7 @@ function AnimPanel() {
             Colar no quadro
           </Btn>
         </div>
-        <p className="text-[10.5px] leading-relaxed text-dim">
+        <p className="text-[10.5px] leading-relaxed text-dim font-mono">
           Copiar pose captura todos os ossos com chave no quadro atual; colar grava essa pose no quadro
           atual. Use para repetir poses ou segurar o movimento.
         </p>
@@ -857,7 +851,7 @@ function AnimPanel() {
       <Panel
         title="Quadro a quadro (cels)"
         icon={<Film size={13} />}
-        right={layer ? <span className="max-w-[130px] truncate text-[10.5px] text-dim">{layer.name}</span> : undefined}
+        right={layer ? <span className="max-w-[130px] truncate text-[10.5px] text-dim font-mono">{layer.name}</span> : undefined}
       >
         {!layer ? (
           <EmptyNote>Selecione uma camada.</EmptyNote>
@@ -884,10 +878,10 @@ function AnimPanel() {
                   onClick={() => setFrame(f)}
                   title={`Ir para o cel do quadro ${f}`}
                   className={cn(
-                    "h-7 min-w-7 rounded-lg border px-1.5 text-[11px] tabular-nums transition-colors",
+                    "h-7 min-w-7 rounded-none border-2 border-edge px-1.5 text-[11px] font-mono tabular-nums transition-colors",
                     f === app.frame
-                      ? "border-accent/60 bg-accent/15 text-accent"
-                      : "border-edge bg-panel2 text-muted hover:text-ink",
+                      ? "border-accent bg-accent text-[#050505]"
+                      : "border-transparent text-muted hover:text-ink hover:border-edge2",
                   )}
                 >
                   {f}
@@ -897,11 +891,11 @@ function AnimPanel() {
             <Toggle
               checked={app.onion}
               onChange={() => toggleOnion()}
-              label={<span>Onion skin do quadro anterior</span>}
+              label={<span className="font-mono">Onion skin do quadro anterior</span>}
               title="Mostra o desenho do quadro anterior com 30% de opacidade"
             />
             <Hint>
-              <span>
+              <span className="font-mono">
                 Desenhe com o pincel (B) no quadro atual: o cel é criado automaticamente como cópia do
                 anterior. O desenho base nunca é apagado.
               </span>
@@ -910,7 +904,7 @@ function AnimPanel() {
         ) : (
           <>
             <Hint>
-              <span>
+              <span className="font-mono">
                 Anime esta camada sem ossos, desenhando cada quadro. O desenho base vira o primeiro cel e
                 continua preservado.
               </span>
@@ -935,15 +929,9 @@ function AnimPanel() {
             onChange={setDuration}
             title="Duração em quadros; o último quadro é a duração − 1"
           />
-          <Toggle
-            checked={doc.anim.loop}
-            onChange={setLoop}
-            label="Loop"
-            title="Repetir a animação ao chegar ao fim"
-            className="justify-center rounded-lg border border-edge bg-void px-2"
-          />
+          <Toggle checked={doc.anim.loop} onChange={setLoop} label="Loop" title="Repetir a animação ao chegar ao fim" />
         </div>
-        <p className="text-[10.5px] leading-relaxed text-dim">
+        <p className="text-[10.5px] leading-relaxed text-dim font-mono">
           Diminuir a duração remove as chaves que ficam depois do novo último quadro (Ctrl+Z desfaz).
         </p>
       </Panel>
@@ -1071,7 +1059,7 @@ function ExportPanel() {
           ]}
         />
         <div className="flex items-center gap-2">
-          <span className="w-16 shrink-0 text-[11px] text-dim">Escala</span>
+          <span className="w-16 shrink-0 text-[11px] text-dim font-mono">Escala</span>
           <Seg
             className="flex-1"
             value={String(cfg.scale)}
@@ -1086,7 +1074,7 @@ function ExportPanel() {
         {kind === "sheet" && (
           <>
             <div className="flex items-center gap-2">
-              <span className="w-16 shrink-0 text-[11px] text-dim">Colunas</span>
+              <span className="w-16 shrink-0 text-[11px] text-dim font-mono">Colunas</span>
               <NumField
                 className="flex-1"
                 value={cfg.columnsAuto ? resolved.columns : cfg.columns}
@@ -1104,7 +1092,7 @@ function ExportPanel() {
               />
             </div>
             <div className="flex items-center gap-2">
-              <span className="w-16 shrink-0 text-[11px] text-dim">Espaço</span>
+              <span className="w-16 shrink-0 text-[11px] text-dim font-mono">Espaço</span>
               <NumField
                 className="flex-1"
                 value={cfg.padding}
@@ -1124,20 +1112,19 @@ function ExportPanel() {
               onChange={(v) => setExportCfg({ trim: v })}
               label="Trim automático"
               title="Corta cada frame ao conteúdo não-transparente antes de montar a grade"
-              className="justify-center rounded-lg border border-edge bg-void px-2"
             />
           </div>
         )}
 
         <div
           ref={boxRef}
-          className="checker flex min-h-[130px] items-center justify-center overflow-hidden rounded-xl border border-edge2/70 p-2"
+          className="checker flex min-h-[130px] items-center justify-center overflow-hidden rounded-none border-2 border-edge2 p-2"
         >
-          <canvas ref={canvasRef} className="rounded-md shadow-lg shadow-black/40" />
+          <canvas ref={canvasRef} className="rounded-none" />
         </div>
 
         {info && (
-          <div className="space-y-0.5 text-[11px] leading-relaxed text-muted">
+          <div className="space-y-0.5 text-[11px] leading-relaxed text-muted font-mono">
             <div>
               <b className="text-ink">{info.name}</b> · {info.w}×{info.h} px · PNG com transparência
             </div>
@@ -1203,14 +1190,14 @@ function ExportPanel() {
         </div>
 
         <Hint>
-          <span>
+          <span className="font-mono">
             <b className="text-ink">Godot:</b> use o PNG como textura e o JSON (grade, retângulos e fps)
             para montar o SpriteFrames/AnimatedSprite2D. A exportação sempre usa a animação completa (modo
             Animação), com fundo transparente e as dimensões do documento.
           </span>
         </Hint>
         <Hint>
-          <span>
+          <span className="font-mono">
             O spritesheet tem {doc.anim.duration} quadros. Para reduzir o tamanho, exporte em 0,5×, ative
             o “Trim automático” ou aumente o espaçamento para evitar vazamento entre células.
           </span>
@@ -1227,22 +1214,22 @@ export function RightPanel() {
   const status = getFlowStatus(app.doc);
 
   return (
-    <aside className="flex w-[322px] shrink-0 flex-col border-l border-edge bg-panel">
+    <aside className="flex w-[322px] shrink-0 flex-col border-l border-2 border-edge bg-panel">
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="border-b border-edge bg-panel2/40 px-3 py-2.5">
+        <div className="border-b border-2 border-edge bg-bg px-3 py-2.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="text-[12.5px] font-semibold text-ink">{STEP_LABEL[app.step]}</div>
+            <div className="text-[12px] font-mono font-semibold text-ink">{STEP_LABEL[app.step]}</div>
             <div className="flex items-center gap-1">
               {(["art", "layers", "parts", "rig", "anim"] as const).map((id) => (
                 <span
                   key={id}
                   title={`${STEP_LABEL[id]}${status[id] ? " — concluído" : ""}`}
-                  className={cn("h-1.5 w-1.5 rounded-full", status[id] ? "bg-accent2" : "bg-panel3")}
+                  className={cn("h-1.5 w-1.5 rounded-none", status[id] ? "bg-accent" : "bg-edge")}
                 />
               ))}
             </div>
           </div>
-          <div className="text-[11px] text-muted">{STEP_TAGLINE[app.step]}</div>
+          <div className="text-[11px] text-muted font-mono">{STEP_TAGLINE[app.step]}</div>
         </div>
         {app.step === "art" && <ArtPanel />}
         {app.step === "layers" && <LayersStepPanel />}

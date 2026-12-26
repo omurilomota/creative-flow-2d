@@ -750,5 +750,62 @@ describe("procedural demo document", () => {
     expect(DEMO_RASTER.armR).toBe("demo_raster_arm_r");
     expect(DEMO.armR.origin.x).toBeGreaterThan(DEMO.armL.origin.x);
   });
+
+  it("builds a rigged, animated fighting-game fighter", () => {
+    const doc = buildDemoDoc("fight");
+    expect(doc.width).toBe(640);
+    expect(doc.anim.fps).toBe(12);
+    expect(doc.anim.duration).toBeGreaterThanOrEqual(24);
+    expect(doc.anim.loop).toBe(true);
+    const parts = doc.layers.filter((l) => l.isPart);
+    expect(
+      parts.map((l) => l.name),
+    ).toEqual(expect.arrayContaining([
+      "Cabeça",
+      "Tronco",
+      "Braço esquerdo",
+      "Braço direito",
+      "Perna esquerda",
+      "Perna direita",
+      "Luva esquerda",
+      "Luva direita (soco)",
+      "Tênis esquerdo",
+      "Tênis direito",
+    ]));
+    expect(parts.every((p) => p.pivot !== null && p.boneId !== null)).toBe(true);
+    expect(doc.bones.length).toBeGreaterThanOrEqual(6);
+    expect(
+      doc.bones.map((b) => b.name),
+    ).toEqual(expect.arrayContaining([
+      "Pescoço",
+      "Ombro esquerdo",
+      "Ombro direito",
+      "Cotovelo esquerdo",
+      "Cotovelo direito",
+      "Quadril esquerdo",
+      "Quadril direito",
+      "Joelho esquerdo",
+      "Joelho direito",
+    ]));
+    for (const p of doc.layers) expect(collectRasterIds(doc).has(p.image!)).toBe(true);
+    expect(animatedFrames(doc).length).toBeGreaterThanOrEqual(5);
+    expect(getFlowStatus(doc)).toMatchObject({ art: true, layers: true, parts: true, rig: true, anim: true });
+
+    // Rest pose keeps every part exactly where it was drawn.
+    const restPlan = buildRenderPlan(doc, 0, { mode: "rest" });
+    expect(restPlan.ops.every((op) => isIdentity(op.matrix))).toBe(true);
+
+    // The right elbow bone drives the punch (non-zero at impact, zero at rest).
+    const elbow = doc.bones.find((b) => b.name === "Cotovelo direito")!;
+    expect(poseAtFrame(doc, elbow.id, 24).rotation).toBe(0);
+    expect(poseAtFrame(doc, elbow.id, 30).rotation).not.toBe(0);
+    expect(poseAtFrame(doc, elbow.id, 35).rotation).toBe(0);
+
+    // The right knee bone drives the kick.
+    const knee = doc.bones.find((b) => b.name === "Joelho direito")!;
+    expect(poseAtFrame(doc, knee.id, 36).rotation).toBe(0);
+    expect(poseAtFrame(doc, knee.id, 42).rotation).not.toBe(0);
+    expect(poseAtFrame(doc, knee.id, 47).rotation).toBe(0);
+  });
 });
 

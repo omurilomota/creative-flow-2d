@@ -20,24 +20,24 @@ function Overlay({
 }) {
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4"
+      className="fixed inset-0 z-50 grid place-items-center bg-[#000000]/85 p-4"
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
-        className={`flex max-h-[86vh] w-full flex-col overflow-hidden rounded-2xl border border-edge bg-panel shadow-2xl shadow-black/45 ${
+        className={`flex max-h-[86vh] w-full flex-col overflow-hidden rounded-none border-2 border-edge bg-panel shadow-industrial ${
           wide ? "max-w-2xl" : "max-w-lg"
         }`}
       >
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-edge px-4">
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-2 border-edge px-4">
           {icon}
-          <h2 className="flex-1 text-[13.5px] font-semibold text-ink">{title}</h2>
+          <h2 className="flex-1 text-[13px] font-mono font-bold text-ink uppercase">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             title="Fechar (Esc)"
-            className="grid h-8 w-8 place-items-center rounded-lg text-muted transition-colors hover:bg-panel2 hover:text-ink"
+            className="grid h-8 w-8 place-items-center rounded-none border-2 border-edge text-muted hover:bg-[#0a0a0a] hover:text-ink"
           >
             <X size={15} />
           </button>
@@ -74,7 +74,7 @@ function NewProjectDialog() {
       onClose={() => setDialog(null)}
     >
       <div className="space-y-4">
-        <p className="text-[12px] leading-relaxed text-muted">
+        <p className="text-[12px] leading-relaxed text-muted font-mono">
           O documento define as dimensões finais das exportações. O fundo é sempre transparente e a arte
           pode ser desenhada ou importada de um PNG. Substitui o documento atual — salve antes se precisar
           (Ctrl+S).
@@ -120,7 +120,7 @@ function NewProjectDialog() {
           </div>
         </div>
         <Hint>
-          <span>
+          <span className="font-mono">
             O documento novo começa com uma camada vazia, 24 quadros a 12 fps e loop ligado. Tudo isso pode
             ser mudado depois, sem perder a arte.
           </span>
@@ -141,8 +141,8 @@ function NewProjectDialog() {
 
 function Shortcut({ keys, label }: { keys: string[]; label: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-edge/60 py-1.5 last:border-b-0">
-      <span className="text-[11.5px] text-muted">{label}</span>
+    <div className="flex items-center justify-between gap-3 border-b border-2 border-edge2 py-1.5 last:border-b-0">
+      <span className="text-[11px] font-mono text-muted">{label}</span>
       <span className="flex shrink-0 gap-1">
         {keys.map((k) => (
           <Kbd key={k}>{k}</Kbd>
@@ -160,7 +160,7 @@ function HelpDialog() {
       onClose={() => setDialog(null)}
       wide
     >
-      <div className="space-y-5 text-[12px] leading-relaxed text-muted">
+      <div className="space-y-5 text-[12px] leading-relaxed text-muted font-mono">
         <p>
           O Creative Flow 2D é um ambiente único: você desenha, organiza as partes, cria o esqueleto, anima e
           exporta no mesmo documento, sem exportar nem importar entre módulos. As seis etapas são um guia,
@@ -174,7 +174,7 @@ function HelpDialog() {
           <ol className="space-y-1.5">
             {STEP_ORDER.map((id, i) => (
               <li key={id} className="flex gap-2">
-                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md bg-panel3 text-[10px] font-semibold text-ink">
+                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-none border-2 border-edge bg-panel2 text-[10px] font-mono font-bold text-ink">
                   {i + 1}
                 </span>
                 <span>
@@ -234,7 +234,7 @@ function HelpDialog() {
               original pela transformação do osso.
             </li>
             <li>
-              Quadro a quadro: ative “Quadro a quadro” na camada ativa; o desenho base vira o primeiro cel e
+              Quadro a quadro: ative "Quadro a quadro" na camada ativa; o desenho base vira o primeiro cel e
               cada quadro novo é copiado do anterior. O onion skin mostra o quadro anterior em 30%.
             </li>
           </ul>
@@ -284,9 +284,9 @@ function HelpDialog() {
         </div>
 
         <Hint>
-          <span className="flex gap-2">
+          <span className="flex gap-2 font-mono">
             <Info size={14} className="mt-0.5 shrink-0" />
-            O arquivo de projeto é JSON com PNGs em base64: simples de inspecionar e Versionar, mas pesado
+            O arquivo de projeto é JSON com PNGs em base64: simples de inspecionar e versionar, mas pesado
             para documentos muito grandes.
           </span>
         </Hint>

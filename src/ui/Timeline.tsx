@@ -112,8 +112,8 @@ function BoneTrackRow({
       onDoubleClick={(e) => addHoldKey(row.bone.id, frameFromEvent(e, cellW, duration))}
       title="Clique para ir ao quadro e selecionar o osso · duplo clique cria uma chave de espera"
       className={cn(
-        "relative cursor-pointer border-b border-edge/40 transition-colors",
-        active ? "bg-accent/12" : "hover:bg-panel2/70",
+        "relative cursor-pointer border-b border-2 border-edge2 transition-colors",
+        active ? "bg-[#0a0a0a]" : "hover:bg-[#1a1a1a]",
       )}
       style={{ height: ROW_H, width }}
     >
@@ -133,8 +133,8 @@ function BoneTrackRow({
         >
           <Diamond
             size={11}
-            className={f === frame ? "text-warn" : "text-accent"}
-            fill={f === frame ? "#e2a862" : "#7a94e0"}
+            className="size-11"
+            fill={f === frame ? "#eab308" : "#f97316"}
           />
         </button>
       ))}
@@ -160,7 +160,7 @@ function CelTrackRow({
       onClick={(e) => setFrame(frameFromEvent(e, cellW, duration))}
       onDoubleClick={(e) => addCelAtFrame(frameFromEvent(e, cellW, duration))}
       title="Clique para ir ao quadro · duplo clique cria um cel (cópia do anterior)"
-      className="relative cursor-pointer border-b border-edge/40 bg-accent2/6 transition-colors hover:bg-panel2/70"
+      className="relative cursor-pointer border-b border-2 border-edge2 transition-colors hover:bg-[#1a1a1a]"
       style={{ height: ROW_H, width }}
     >
       {row.cels.map((f, i) => {
@@ -168,7 +168,7 @@ function CelTrackRow({
         return (
           <div key={f}>
             <div
-              className="absolute top-1/2 h-[10px] -translate-y-1/2 rounded-sm bg-accent2/15"
+              className="absolute top-1/2 h-[10px] -translate-y-1/2 rounded-none bg-[#2a2a2a]"
               style={{
                 left: f * cellW + cellW / 2,
                 width: Math.max(0, (next - f) * cellW - 3),
@@ -187,8 +187,8 @@ function CelTrackRow({
             >
               <span
                 className={cn(
-                  "block h-[9px] w-[9px] rounded-sm shadow-sm",
-                  f === frame ? "bg-warn" : "bg-accent2",
+                  "block h-[9px] w-[9px] rounded-none",
+                  f === frame ? "bg-accent" : "bg-accent2",
                 )}
               />
             </button>
@@ -247,8 +247,8 @@ export function Timeline() {
   };
 
   return (
-    <section className="flex h-[220px] shrink-0 flex-col border-t border-edge bg-panel">
-      <header className="flex h-10 shrink-0 items-center gap-0.5 border-b border-edge px-3">
+    <section className="flex h-[220px] shrink-0 flex-col border-t border-2 border-edge bg-bg">
+      <header className="flex h-10 shrink-0 items-center gap-0.5 border-b border-2 border-edge px-3 bg-bg">
         <IconBtn title="Primeiro quadro (Home)" onClick={firstFrame}>
           <SkipBack size={15} />
         </IconBtn>
@@ -260,8 +260,10 @@ export function Timeline() {
           title="Reproduzir / pausar (Espaço)"
           onClick={togglePlay}
           className={cn(
-            "grid h-8 w-10 place-items-center rounded-lg transition-colors",
-            app.playing ? "bg-accent text-void hover:bg-[#91a7ec]" : "bg-panel3 text-ink hover:bg-edge2",
+            "grid h-8 w-10 place-items-center rounded-none border-2 border-edge transition-colors",
+            app.playing
+              ? "bg-accent text-[#050505] border-accent shadow-industrial"
+              : "bg-panel border-edge text-ink hover:bg-[#1a1a1a] hover:text-accent",
           )}
         >
           {app.playing ? <Pause size={15} /> : <Play size={15} />}
@@ -273,19 +275,19 @@ export function Timeline() {
           <SkipForward size={15} />
         </IconBtn>
 
-        <div className="ml-1.5 flex h-7 items-center gap-1 rounded-lg border border-edge bg-void px-2 text-[11.5px] text-muted">
+        <div className="ml-1.5 flex h-7 items-center gap-1 rounded-none border-2 border-edge bg-bg px-2 text-[11px] font-mono text-muted">
           quadro <b className="text-ink tabular-nums">{app.frame}</b>
-          <span className="text-dim">/ {duration - 1}</span>
-          {app.playing && <span className="animate-pulse-dot ml-1 h-1.5 w-1.5 rounded-full bg-accent2" />}
+          <span className="text-dim font-mono">/ {duration - 1}</span>
+          {app.playing && <span className="animate-pulse-dot ml-1 h-1.5 w-1.5 rounded-none bg-accent" />}
         </div>
         <button
           type="button"
           title="Onion skin: mostra o desenho do quadro anterior com 30% de opacidade"
           onClick={toggleOnion}
           className={cn(
-            "ml-1 flex h-7 items-center gap-1.5 rounded-lg border px-2 text-[11.5px] transition-colors",
+            "ml-1 flex h-7 items-center gap-1.5 rounded-none border-2 border-edge px-2 text-[11px] font-mono uppercase transition-colors",
             app.onion
-              ? "border-accent2/50 bg-accent2/10 text-accent2"
+              ? "border-accent bg-accent text-[#050505]"
               : "border-edge text-muted hover:text-ink",
           )}
         >
@@ -294,7 +296,7 @@ export function Timeline() {
         </button>
 
         <span className="flex-1" />
-        <span className="hidden text-[11px] text-dim lg:inline">
+        <span className="hidden text-[11px] text-dim font-mono lg:inline">
           {doc.anim.fps} fps · {poseFrames} {poseFrames === 1 ? "pose" : "poses"} com chave ·{" "}
           {doc.layers.some((l) => D.celModeOf(l)) ? "quadro a quadro ativo" : "sem cels"}
         </span>
@@ -304,11 +306,11 @@ export function Timeline() {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <div className="flex w-[148px] shrink-0 flex-col border-r border-edge bg-panel/60">
-          <div className="h-[22px] shrink-0 border-b border-edge" />
+        <div className="flex w-[148px] shrink-0 flex-col border-r border-2 border-edge bg-bg">
+          <div className="h-[22px] shrink-0 border-b border-2 border-edge" />
           <div ref={labelsRef} className="no-scrollbar min-h-0 flex-1 overflow-y-auto">
             {rows.length === 0 ? (
-              <div className="px-3 py-3 text-[11px] leading-relaxed text-dim">
+              <div className="px-3 py-3 text-[11px] leading-relaxed text-dim font-mono">
                 Sem trilhas ainda.
                 <br />
                 Crie ossos e poses para animar.
@@ -321,10 +323,8 @@ export function Timeline() {
                     type="button"
                     onClick={() => selectBone(r.bone.id)}
                     className={cn(
-                      "flex w-full items-center gap-1.5 pr-2 text-left text-[11.5px] transition-colors",
-                      r.bone.id === app.activeBoneId
-                        ? "bg-accent/14 text-ink"
-                        : "text-muted hover:bg-panel2 hover:text-ink",
+                      "flex w-full items-center gap-1.5 pr-2 text-left text-[11.5px] font-mono transition-colors",
+                      r.bone.id === app.activeBoneId ? "bg-[#0a0a0a] text-ink" : "text-muted hover:bg-[#0a0a0a] hover:text-ink",
                     )}
                     style={{ height: ROW_H, paddingLeft: 8 + r.depth * 10 }}
                   >
@@ -332,7 +332,7 @@ export function Timeline() {
                       size={11}
                       className={cn(
                         "shrink-0",
-                        r.bone.id === app.activeBoneId ? "text-accent" : "text-accent2/80",
+                        r.bone.id === app.activeBoneId ? "text-accent" : "text-accent2",
                       )}
                     />
                     <span className="truncate">{r.bone.name}</span>
@@ -340,7 +340,7 @@ export function Timeline() {
                 ) : (
                   <div
                     key="l-cels"
-                    className="flex items-center gap-1.5 bg-accent2/5 pr-2 text-[11.5px] text-accent2/90"
+                    className="flex items-center gap-1.5 bg-[#0a0a0a] pr-2 text-[11.5px] font-mono text-accent2"
                     style={{ height: ROW_H, paddingLeft: 8 }}
                     title={`Cels da camada ativa “${r.name}”`}
                   >
@@ -362,11 +362,8 @@ export function Timeline() {
         >
           <div className="relative" style={{ width: trackW }}>
             <div
-              className="sticky top-0 z-10 h-[22px] border-b border-edge bg-panel"
-              style={{
-                width: trackW,
-                backgroundImage: `repeating-linear-gradient(to right, rgba(255,255,255,0.045) 0 1px, transparent 1px ${cellW}px)`,
-              }}
+              className="sticky top-0 z-10 h-[22px] border-b border-2 border-edge bg-bg"
+              style={{ width: trackW }}
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId);
                 scrub(e);
@@ -379,7 +376,7 @@ export function Timeline() {
                 f % labelEvery === 0 ? (
                   <span
                     key={f}
-                    className="pointer-events-none absolute top-1 text-[9.5px] text-dim tabular-nums"
+                    className="pointer-events-none absolute top-1 text-[9.5px] text-dim font-mono tabular-nums"
                     style={{ left: f * cellW + 3 }}
                   >
                     {f}
@@ -412,14 +409,14 @@ export function Timeline() {
             )}
 
             {rows.length === 0 && (
-              <div className="p-4 text-[11.5px] leading-relaxed text-dim">
+              <div className="p-4 text-[11.5px] leading-relaxed text-dim font-mono">
                 As trilhas aparecem aqui: uma linha por osso, com as chaves em cada quadro. Ative “Quadro a
                 quadro” na camada ativa para desenhar cels e vê-los nesta linha do tempo.
               </div>
             )}
 
             <div
-              className="pointer-events-none absolute top-0 bottom-0 z-20 w-px bg-accent/90"
+              className="pointer-events-none absolute top-0 bottom-0 z-20 w-[2px] bg-accent"
               style={{ left: app.frame * cellW + cellW / 2 }}
             />
           </div>

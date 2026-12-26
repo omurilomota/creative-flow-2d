@@ -1,15 +1,5 @@
 import { useRef, useState } from "react";
-import {
-  Brush,
-  ChevronDown,
-  FilePlus2,
-  FolderOpen,
-  HelpCircle,
-  Redo2,
-  Save,
-  Sparkles,
-  Undo2,
-} from "lucide-react";
+import { Brush, ChevronDown, FilePlus2, FolderOpen, HelpCircle, Redo2, Save, Undo2 } from "lucide-react";
 import { Btn, IconBtn } from "./kit";
 import {
   canRedo,
@@ -36,10 +26,10 @@ function MenuItem({
     <button
       type="button"
       onClick={onClick}
-      className="block w-full rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-panel3"
+      className="block w-full rounded-none px-3 py-2 text-left transition-colors hover:bg-[#0a0a0a]"
     >
-      <div className="text-[12px] font-medium text-ink">{title}</div>
-      <div className="mt-0.5 text-[11px] leading-snug text-muted">{desc}</div>
+      <div className="text-[12px] font-mono font-bold text-ink uppercase">{title}</div>
+      <div className="mt-0.5 text-[11px] leading-snug text-muted font-sans">{desc}</div>
     </button>
   );
 }
@@ -50,20 +40,22 @@ export function Header() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-edge bg-panel px-3">
+    <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-2 border-edge bg-bg px-3">
       <div className="mr-2 flex items-center gap-2">
-        <div className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-void shadow-md shadow-black/20">
-          <Brush size={16} strokeWidth={2.3} />
+        <div className="grid h-9 w-9 place-items-center rounded-none bg-accent text-[#050505] shadow-industrial">
+          <Brush size={17} strokeWidth={2.3} />
         </div>
         <div className="leading-tight">
-          <div className="text-[13px] font-semibold tracking-tight">
-            Creative Flow <span className="text-accent">2D</span>
+          <div className="text-[13px] font-mono font-bold tracking-tight">
+            CREATIVE FLOW <span className="text-accent">2D</span>
           </div>
-          <div className="text-[10px] text-dim">desenho · esqueleto · animação · exportação</div>
+          <div className="text-[10px] text-dim font-sans uppercase tracking-tight">
+            desenho · esqueleto · animação · exportação
+          </div>
         </div>
       </div>
 
-      <div className="mx-1 h-6 w-px bg-edge" />
+      <div className="mx-1 h-6 w-[2px] bg-edge2" />
 
       <Btn variant="ghost" onClick={() => setDialog("new")} title="Novo documento">
         <FilePlus2 size={14} />
@@ -95,14 +87,13 @@ export function Header() {
           onClick={() => setMenu(menu === "examples" ? null : "examples")}
           title="Abrir um documento de exemplo"
         >
-          <Sparkles size={14} />
           Exemplos
           <ChevronDown size={12} />
         </Btn>
         {menu === "examples" && (
           <>
             <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} />
-            <div className="absolute left-0 z-50 mt-1 w-76 rounded-xl border border-edge bg-panel p-1.5 shadow-xl shadow-black/35">
+            <div className="absolute left-0 z-50 mt-1 w-80 rounded-none border-2 border-edge bg-bg p-0 shadow-industrial">
               <MenuItem
                 title="Mascote animado"
                 desc="Personagem completo: 6 partes, pivôs, 6 ossos e 5 poses (aceno com o braço)."
@@ -119,12 +110,20 @@ export function Header() {
                   loadDemo("parts");
                 }}
               />
+              <MenuItem
+                title="Lutador de jogo de luta"
+                desc="Rig de lutador: 10 partes, ossos do corpo e animações de idle, soco e chute (loop)."
+                onClick={() => {
+                  setMenu(null);
+                  loadDemo("fight");
+                }}
+              />
             </div>
           </>
         )}
       </div>
 
-      <div className="mx-1 h-6 w-px bg-edge" />
+      <div className="mx-1 h-6 w-[2px] bg-edge2" />
 
       <IconBtn title="Desfazer (Ctrl+Z)" onClick={() => undo()} disabled={!canUndo()}>
         <Undo2 size={15} />
@@ -135,16 +134,12 @@ export function Header() {
 
       <div className="ml-auto flex min-w-0 items-center gap-2 pl-2">
         <div className="hidden min-w-0 flex-col items-end leading-tight md:flex" title={app.doc.name}>
-          <div className="max-w-[280px] truncate text-[12px] text-ink">{app.doc.name}</div>
-          <div className="text-[10px] whitespace-nowrap text-dim">
+          <div className="max-w-[280px] truncate text-[11px] font-mono text-ink">{app.doc.name}</div>
+          <div className="text-[10px] whitespace-nowrap text-dim font-mono">
             {app.doc.width}×{app.doc.height} px · {app.doc.anim.fps} fps · {app.doc.anim.duration} quadros
           </div>
         </div>
-        <Btn
-          variant="outline"
-          onClick={() => setDialog("help")}
-          title="Guia rápido, atalhos e limitações do MVP"
-        >
+        <Btn variant="outline" onClick={() => setDialog("help")} title="Guia rápido, atalhos e limitações do MVP">
           <HelpCircle size={14} />
           Ajuda
         </Btn>

@@ -3,14 +3,13 @@ import { cn } from "../utils/cn";
 
 /* --------------------------------------------------------------- buttons */
 
-type Variant = "ghost" | "soft" | "solid" | "outline" | "danger";
+type Variant = "solid" | "outline" | "ghost" | "danger";
 
 const VARIANTS: Record<Variant, string> = {
-  ghost: "text-muted hover:bg-panel2 hover:text-ink",
-  soft: "bg-panel3 text-ink hover:bg-edge2",
-  solid: "bg-accent font-semibold text-[#0a0c11] hover:bg-[#91a7ec]",
-  outline: "border border-edge2 bg-transparent text-ink hover:bg-panel2",
-  danger: "bg-danger/10 text-danger hover:bg-danger/20",
+  solid: "bg-accent text-[#050505] shadow-industrial hover:bg-accent2 hover:text-[#050505]",
+  outline: "border-2 border-edge2 bg-transparent text-ink hover:bg-[#0a0a0a] hover:text-accent",
+  ghost: "border-2 border-edge bg-transparent text-muted hover:bg-[#0a0a0a] hover:text-ink hover:border-edge2",
+  danger: "bg-danger text-ink border-2 border-danger shadow-industrial hover:bg-[#b91c1c]",
 };
 
 export function Btn({
@@ -24,7 +23,7 @@ export function Btn({
       type="button"
       {...rest}
       className={cn(
-        "focus-ring inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3.5 text-[12px] whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-40",
+        "focus-ring inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-none border-2 border-edge bg-transparent px-3 text-[11px] font-mono uppercase tracking-tighter whitespace-nowrap disabled:pointer-events-none disabled:text-dim disabled:border-edge",
         VARIANTS[variant],
         className,
       )}
@@ -45,8 +44,8 @@ export function IconBtn({
       type="button"
       {...rest}
       className={cn(
-        "focus-ring grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-panel3 hover:text-ink disabled:pointer-events-none disabled:opacity-35",
-        active && "bg-accent/15 text-accent hover:bg-accent/20 hover:text-accent",
+        "focus-ring grid h-8 w-8 shrink-0 place-items-center rounded-none border-2 border-edge bg-transparent text-muted shadow-industrial hover:bg-[#0a0a0a] hover:text-ink disabled:pointer-events-none disabled:text-dim",
+        active && "bg-accent text-[#050505] border-accent shadow-industrial",
         className,
       )}
     >
@@ -95,13 +94,12 @@ export function NumField({
   return (
     <label
       className={cn(
-        "flex h-9 min-w-0 items-center gap-1.5 rounded-xl border border-edge bg-surface px-3 focus-within:border-accent/60",
-        disabled && "opacity-50",
+        "flex h-8 min-w-0 items-center gap-1.5 rounded-none border-2 border-edge bg-bg px-2 focus-within:border-accent disabled:text-dim disabled:border-edge",
         className,
       )}
       title={title}
     >
-      {label && <span className="shrink-0 text-[11px] text-dim">{label}</span>}
+      {label && <span className="shrink-0 text-[11px] font-mono uppercase text-dim">{label}</span>}
       <input
         type="number"
         inputMode="decimal"
@@ -122,9 +120,9 @@ export function NumField({
           // space, tool keys) work again right away.
           if (e.key === "Enter") e.currentTarget.blur();
         }}
-        className="h-full w-full min-w-0 bg-transparent text-right text-[12px] tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+        className="h-full w-full min-w-0 bg-transparent text-right text-[11px] font-mono tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
       />
-      {suffix && <span className="shrink-0 text-[10.5px] text-dim">{suffix}</span>}
+      {suffix && <span className="shrink-0 text-[10px] font-mono uppercase text-dim">{suffix}</span>}
     </label>
   );
 }
@@ -156,7 +154,7 @@ export function TextField({
       onChange={(e) => onChange(e.target.value)}
       onBlur={onBlur}
       className={cn(
-        "h-9 w-full min-w-0 rounded-xl border border-edge bg-surface px-3 text-[12px] outline-none placeholder:text-dim focus:border-accent/60",
+        "h-8 w-full min-w-0 rounded-none border-2 border-edge bg-bg px-2 text-[11px] font-mono outline-none placeholder:text-dim focus:border-accent",
         className,
       )}
     />
@@ -177,7 +175,7 @@ export function Seg<T extends string>({
   className?: string;
 }) {
   return (
-    <div className={cn("flex gap-0.5 rounded-lg border border-edge bg-void p-0.5", className)}>
+    <div className={cn("flex gap-0.5 border-2 border-edge bg-bg", className)}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -185,8 +183,10 @@ export function Seg<T extends string>({
           title={o.title}
           onClick={() => onChange(o.value)}
           className={cn(
-            "h-7 flex-1 rounded-lg px-2.5 text-[12px] whitespace-nowrap transition-colors",
-            value === o.value ? "bg-panel3 text-ink shadow-sm" : "text-muted hover:text-ink",
+            "h-7 flex-1 rounded-none border-2 border-edge px-2 text-[11px] font-mono uppercase whitespace-nowrap transition-colors",
+            value === o.value
+              ? "bg-accent text-[#050505] border-accent shadow-industrial"
+              : "text-muted hover:bg-[#0a0a0a] hover:text-ink hover:border-edge2",
           )}
         >
           {o.label}
@@ -214,18 +214,18 @@ export function Toggle({
       type="button"
       title={title}
       onClick={() => onChange(!checked)}
-      className={cn("flex h-9 items-center gap-2 rounded-lg px-1.5 text-[12px] text-ink", className)}
+      className={cn("flex h-8 items-center gap-2 rounded-none px-1.5 text-[11px] font-mono uppercase text-ink", className)}
     >
       <span
         className={cn(
-          "relative h-4 w-7 shrink-0 rounded-full transition-colors",
-          checked ? "bg-accent" : "bg-panel3 ring-1 ring-edge2",
+          "relative h-4 w-8 shrink-0 rounded-none border-2 border-edge2 transition-colors",
+          checked ? "border-accent bg-accent" : "bg-transparent",
         )}
       >
         <span
           className={cn(
-            "absolute top-0.5 h-3 w-3 rounded-full bg-ink transition-transform",
-            checked ? "translate-x-3.5" : "translate-x-0.5",
+            "absolute top-0.5 left-0.5 h-3 w-3 rounded-none bg-[#050505] transition-transform",
+            checked ? "translate-x-4" : "translate-x-0",
           )}
         />
       </span>
@@ -250,10 +250,10 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={cn("space-y-3 border-b border-edge p-4 last:border-b-0", className)}>
+    <section className={cn("space-y-3 border-2 border-edge bg-panel p-3", className)}>
       {title && (
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-[12px] font-semibold text-ink">
+          <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase text-ink tracking-tighter">
             {icon}
             {title}
           </div>
@@ -267,20 +267,19 @@ export function Panel({
 
 export function Label({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("text-[10.5px] font-semibold tracking-[0.08em] text-dim uppercase", className)}>
+    <div className={cn("text-[11px] font-mono uppercase text-dim tracking-tighter", className)}>
       {children}
     </div>
   );
 }
 
-export function Hint({ children, tone = "info" }: { children: ReactNode; tone?: "info" | "warn" }) {
+export function Hint({ children, tone = "info", className }: { children: ReactNode; tone?: "info" | "warn"; className?: string }) {
   return (
     <div
       className={cn(
-        "flex gap-3 rounded-xl border p-3 text-[12px] leading-relaxed",
-        tone === "warn"
-          ? "border-warn/35 bg-warn/10 text-warn/95"
-          : "border-edge bg-panel2/85 text-muted",
+        "flex gap-3 border-2 border-edge bg-panel2 p-3 text-[11px] leading-relaxed text-muted",
+        tone === "warn" ? "border-accent text-accent bg-[#0d0a00]" : null,
+        className,
       )}
     >
       {children}
@@ -290,12 +289,12 @@ export function Hint({ children, tone = "info" }: { children: ReactNode; tone?: 
 
 export function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="rounded border border-edge2 bg-void px-1 py-px font-mono text-[10px] text-muted">
+    <kbd className="rounded-none border-2 border-edge bg-[#0a0a0a] px-1 font-mono text-[11px] text-dim uppercase">
       {children}
     </kbd>
   );
 }
 
 export function Divider({ className }: { className?: string }) {
-  return <div className={cn("h-px w-full bg-edge", className)} />;
+  return <div className={cn("h-[2px] w-full bg-edge", className)} />;
 }

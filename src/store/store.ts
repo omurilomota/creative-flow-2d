@@ -637,11 +637,14 @@ export function loadDemo(variant: DemoVariant): void {
   const doc = buildDemoDoc(variant);
   const rasters: RasterMap = new Map();
   paintDemoRasters(doc, rasters);
-  resetForProject(doc, rasters, variant === "rigged" ? "anim" : "layers", variant === "rigged" ? 6 : 0);
+  const animated = variant === "rigged" || variant === "fight";
+  resetForProject(doc, rasters, animated ? "anim" : "layers", animated ? (variant === "rigged" ? 6 : 0) : 0);
   toast(
-    variant === "rigged"
-      ? "Exemplo carregado: pressione Reproduzir na linha do tempo."
-      : "Peças soltas em uma única camada: use a Seleção (S) para separar cada parte.",
+    variant === "fight"
+      ? "Lutador de jogo de luta carregado: pressione Reproduzir para ver idle, soco e chute."
+      : variant === "rigged"
+        ? "Exemplo carregado: pressione Reproduzir na linha do tempo."
+        : "Peças soltas em uma única camada: use a Seleção (S) para separar cada parte.",
   );
 }
 

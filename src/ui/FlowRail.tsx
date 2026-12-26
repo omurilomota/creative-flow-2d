@@ -20,7 +20,7 @@ export function FlowRail() {
   const status = getFlowStatus(app.doc);
 
   return (
-    <nav className="flex h-11 shrink-0 items-center gap-2 border-b border-edge bg-bg px-3">
+    <nav className="flex h-10 shrink-0 items-center gap-2 border-b border-2 border-edge bg-bg px-3">
       <div className="flex min-w-0 flex-1 items-center gap-0.5">
         {STEP_ORDER.map((id, i) => {
           const done = status[id];
@@ -34,20 +34,20 @@ export function FlowRail() {
                 onClick={() => setStep(id)}
                 title={`${STEP_TAGLINE[id]} — etapa ${i + 1} de 6 (tecla ${i + 1})`}
                 className={cn(
-                  "focus-ring flex h-8 items-center gap-1.5 rounded-lg px-2 text-[12px] whitespace-nowrap transition-colors",
+                  "focus-ring flex h-9 items-center gap-1.5 rounded-none border-2 border-edge px-2 text-[11px] font-mono uppercase whitespace-nowrap transition-colors",
                   current
-                    ? "bg-panel3 text-ink ring-1 ring-accent/60"
-                    : "text-muted hover:bg-panel2 hover:text-ink",
+                    ? "bg-accent text-[#050505] border-accent shadow-industrial"
+                    : "text-muted hover:bg-[#0a0a0a] hover:text-ink hover:border-edge2",
                 )}
               >
                 <span
                   className={cn(
-                    "grid h-5 w-5 shrink-0 place-items-center rounded-md text-[10px] font-semibold",
+                    "grid h-6 w-6 shrink-0 place-items-center rounded-none text-[10px] font-mono font-semibold",
                     current
-                      ? "bg-accent text-void"
+                      ? "bg-accent text-[#050505]"
                       : done
-                        ? "bg-accent2/15 text-accent2"
-                        : "bg-panel2 text-dim",
+                        ? "border-2 border-accent2 text-accent2"
+                        : "border-2 border-edge text-dim",
                   )}
                 >
                   {done && !current ? <Check size={12} strokeWidth={3} /> : i + 1}
@@ -62,22 +62,22 @@ export function FlowRail() {
 
       <div className="flex shrink-0 items-center gap-2">
         <div
-          className="hidden h-8 items-center gap-1.5 rounded-lg border border-edge bg-panel px-2 text-[11.5px] text-muted xl:flex"
+          className="hidden h-9 items-center gap-1.5 rounded-none border-2 border-edge bg-bg px-2 text-[11px] font-mono text-muted xl:flex"
           title="As ferramentas mudam conforme a etapa. O modo indica se você edita o repouso ou o quadro atual."
         >
           <Film size={12} className="text-dim" />
-          quadro <b className="text-ink tabular-nums">{app.frame}</b>
-          <span className="text-dim">/ {app.doc.anim.duration - 1}</span>
+          quadro <b className="text-ink tabular-nums font-mono">{app.frame}</b>
+          <span className="text-dim font-mono">/ {app.doc.anim.duration - 1}</span>
         </div>
         <button
           type="button"
           onClick={toggleTimeline}
           title={app.timelineOpen ? "Recolher a linha do tempo" : "Mostrar a linha do tempo"}
           className={cn(
-            "flex h-8 items-center gap-1.5 rounded-lg border px-2 text-[11.5px] whitespace-nowrap transition-colors",
+            "flex h-9 items-center gap-1.5 rounded-none border-2 border-edge px-2 text-[11px] font-mono uppercase whitespace-nowrap transition-colors",
             app.timelineOpen
-              ? "border-edge bg-panel text-muted hover:text-ink"
-              : "border-edge bg-panel text-muted hover:border-edge2 hover:text-ink",
+              ? "border-accent text-accent"
+              : "border-edge text-muted hover:border-edge2 hover:text-ink",
           )}
         >
           <Film size={12} className="text-dim" />

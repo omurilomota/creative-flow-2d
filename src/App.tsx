@@ -119,7 +119,7 @@ export default function App() {
       <FlowRail />
       <div className="flex min-h-0 flex-1">
         <Toolbar />
-        <main className="relative min-w-0 flex-1 bg-void">
+        <main className="relative min-w-0 flex-1 bg-bg">
           <CanvasView />
         </main>
         <RightPanel />

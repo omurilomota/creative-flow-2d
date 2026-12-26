@@ -62,8 +62,8 @@ function LayerRow({
     <div
       onClick={() => selectLayer(layer.id)}
       className={cn(
-        "cursor-pointer rounded-lg border px-1.5 py-1.5 transition-colors",
-        active ? "border-accent/60 bg-panel2" : "border-transparent hover:bg-panel2/80",
+        "cursor-pointer border-2 border-edge px-1.5 py-1.5 transition-colors",
+        active ? "border-accent bg-[#1a1a1a]" : "border-transparent hover:bg-[#0a0a0a]",
       )}
     >
       <div className="flex items-center gap-0.5">
@@ -74,7 +74,7 @@ function LayerRow({
             toggleLayerVisible(layer.id);
           }}
         >
-          {layer.visible ? <Eye size={14} /> : <EyeOff size={14} className="text-dim" />}
+          {layer.visible ? <Eye size={14} className="text-ink" /> : <EyeOff size={14} className="text-dim" />}
         </IconBtn>
         <IconBtn
           title={layer.locked ? "Desbloquear camada" : "Bloquear camada"}
@@ -83,7 +83,7 @@ function LayerRow({
             toggleLayerLocked(layer.id);
           }}
         >
-          {layer.locked ? <Lock size={13} className="text-warn" /> : <LockOpen size={13} className="text-dim/70" />}
+          {layer.locked ? <Lock size={13} className="text-accent" /> : <LockOpen size={13} className="text-dim" />}
         </IconBtn>
         {editing ? (
           <input
@@ -96,12 +96,12 @@ function LayerRow({
               if (e.key === "Escape") setEditing(false);
             }}
             onClick={(e) => e.stopPropagation()}
-            className="h-7 min-w-0 flex-1 rounded-md border border-accent/50 bg-void px-1.5 text-[12px] outline-none"
+            className="h-7 min-w-0 flex-1 rounded-none border-2 border-accent bg-bg px-1.5 text-[11px] font-mono outline-none"
           />
         ) : (
           <button
             type="button"
-            className="min-w-0 flex-1 truncate text-left text-[12px] text-ink/90 hover:text-accent"
+            className="min-w-0 flex-1 truncate text-left text-[11px] font-mono text-ink hover:text-accent"
             title={`${layer.name} — duplo clique para renomear`}
             onDoubleClick={(e) => {
               e.stopPropagation();
@@ -112,12 +112,12 @@ function LayerRow({
           </button>
         )}
         {cels && (
-          <span title="Quadro a quadro (cels)" className="shrink-0 text-accent2">
+          <span title="Quadro a quadro (cels)" className="shrink-0 text-accent">
             <Film size={12} />
           </span>
         )}
         {layer.isPart && (
-          <span className="shrink-0 rounded bg-warn/15 px-1 py-0.5 text-[9px] font-semibold tracking-wide text-warn uppercase">
+          <span className="shrink-0 rounded-none border-2 border-accent2 text-accent2 px-1 py-0.5 text-[9px] font-mono uppercase">
             parte
           </span>
         )}
@@ -125,17 +125,17 @@ function LayerRow({
 
       {active && (
         <div
-          className="mt-1.5 space-y-1.5 border-t border-edge pt-1.5"
+          className="mt-1.5 space-y-1.5 border-t border-2 border-edge pt-1.5"
           onClick={(e) => e.stopPropagation()}
         >
-          <label className="flex items-center gap-2 text-[11px] text-muted">
+          <label className="flex items-center gap-2 text-[11px] text-muted font-mono">
             <span className="w-11 shrink-0">Osso</span>
             <select
               value={layer.boneId ?? ""}
               onChange={(e) => bindToBone(layer.id, e.target.value || null)}
               disabled={app.doc.bones.length === 0}
               title="Osso que move esta camada (transformação rígida)"
-              className="h-7 min-w-0 flex-1 rounded-md border border-edge bg-void px-1.5 text-[11.5px] outline-none focus:border-accent/60 disabled:opacity-50"
+              className="h-7 min-w-0 flex-1 rounded-none border-2 border-edge bg-bg px-1.5 text-[11px] font-mono outline-none focus:border-accent disabled:text-dim"
             >
               <option value="">
                 {app.doc.bones.length === 0 ? "— sem ossos —" : "— não segue osso —"}
@@ -168,7 +168,7 @@ function LayerRow({
             <IconBtn
               title={layer.isPart ? "Desmarcar como parte" : "Marcar como parte do personagem"}
               onClick={() => setLayerPart(layer.id, !layer.isPart)}
-              className={layer.isPart ? "text-warn" : ""}
+              className={layer.isPart ? "text-accent2" : ""}
             >
               <Puzzle size={13} />
             </IconBtn>
@@ -182,7 +182,7 @@ function LayerRow({
             </IconBtn>
           </div>
           {layer.pivot && (
-            <div className="text-[10.5px] text-dim">
+            <div className="text-[10px] text-dim font-mono">
               pivô em {Math.round(layer.pivot.x)}, {Math.round(layer.pivot.y)} px
             </div>
           )}
@@ -198,12 +198,12 @@ export function LayersPanel() {
   const reversed = [...layers].reverse();
 
   return (
-    <section className="flex h-[42%] max-h-[430px] min-h-[170px] shrink-0 flex-col border-t border-edge bg-panel">
-      <header className="flex h-9 shrink-0 items-center justify-between border-b border-edge px-3">
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.06em] text-muted uppercase">
+    <section className="flex h-[42%] max-h-[430px] min-h-[170px] shrink-0 flex-col border-t border-2 border-edge bg-panel">
+      <header className="flex h-9 shrink-0 items-center justify-between border-b border-2 border-edge px-3">
+        <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase text-muted">
           <Layers size={13} className="text-dim" />
           Camadas
-          <span className="font-normal text-dim normal-case">({layers.length})</span>
+          <span className="font-normal text-dim">({layers.length})</span>
         </div>
         <div className="flex items-center gap-0.5">
           <IconBtn title="Nova camada" onClick={addLayer}>
@@ -211,7 +211,7 @@ export function LayersPanel() {
           </IconBtn>
           <label
             title="Importar PNG como camada"
-            className="grid h-7 w-7 cursor-pointer place-items-center rounded-md text-muted transition-colors hover:bg-panel3 hover:text-ink"
+            className="grid h-7 w-7 cursor-pointer place-items-center rounded-none border-2 border-edge text-muted hover:bg-[#0a0a0a] hover:text-ink"
           >
             <ImageIcon size={14} />
             <input
@@ -229,7 +229,7 @@ export function LayersPanel() {
       </header>
       <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-1.5">
         {reversed.length === 0 ? (
-          <p className="px-2 py-6 text-center text-[11.5px] leading-relaxed text-dim">
+          <p className="px-2 py-6 text-center text-[11px] leading-relaxed text-dim font-mono">
             Nenhuma camada ainda.
             <br />
             Use + para criar ou importe um PNG.
@@ -245,7 +245,7 @@ export function LayersPanel() {
             />
           ))
         )}
-        <p className="px-1 pt-1 text-[10.5px] leading-relaxed text-dim">
+        <p className="px-1 pt-1 text-[10px] text-dim font-mono">
           A lista vai da frente (topo) para trás (base). Selecione uma camada para ver o vínculo com ossos.
         </p>
       </div>
