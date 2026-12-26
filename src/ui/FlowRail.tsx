@@ -3,7 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import { Bone, Brush, Check, ChevronDown, ChevronRight, ChevronUp, Film, Layers, Package, Puzzle } from "lucide-react";
 import { cn } from "../utils/cn";
 import { useApp, setMode, setStep, toggleTimeline } from "../store/store";
-import { getFlowStatus, STEP_LABEL, STEP_ORDER, STEP_TAGLINE, type StepId } from "../model/flow";
+import { getFlowStatus, STEP_LABEL, STEP_ORDER, type StepId } from "../model/flow";
 import { Seg } from "./kit";
 
 const STEP_ICON: Record<StepId, LucideIcon> = {
@@ -32,7 +32,7 @@ export function FlowRail() {
               <button
                 type="button"
                 onClick={() => setStep(id)}
-                title={`${STEP_TAGLINE[id]} — etapa ${i + 1} de 6 (tecla ${i + 1})`}
+                title={`Etapa ${i + 1} de 6 (tecla ${i + 1})`}
                 className={cn(
                   "focus-ring flex h-9 items-center gap-1.5 rounded-none border-2 border-edge px-2 text-[11px] font-mono uppercase whitespace-nowrap transition-colors",
                   current
@@ -63,7 +63,6 @@ export function FlowRail() {
       <div className="flex shrink-0 items-center gap-2">
         <div
           className="hidden h-9 items-center gap-1.5 rounded-none border-2 border-edge bg-bg px-2 text-[11px] font-mono text-muted xl:flex"
-          title="As ferramentas mudam conforme a etapa. O modo indica se você edita o repouso ou o quadro atual."
         >
           <Film size={12} className="text-dim" />
           quadro <b className="text-ink tabular-nums font-mono">{app.frame}</b>

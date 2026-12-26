@@ -132,8 +132,8 @@ function BoneTrackRow({
           style={{ left: f * cellW + cellW / 2 }}
         >
           <Diamond
-            size={9}
-            className="size-9"
+            size={8}
+            className="size-8"
             fill={f === frame ? "#eab308" : "#f97316"}
           />
         </button>

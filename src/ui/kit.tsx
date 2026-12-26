@@ -23,7 +23,7 @@ export function Btn({
       type="button"
       {...rest}
       className={cn(
-        "focus-ring inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-none border-2 border-edge bg-transparent px-3 text-[11px] font-mono uppercase tracking-tighter whitespace-nowrap disabled:pointer-events-none disabled:text-dim disabled:border-edge",
+        "focus-ring inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-none border-2 border-edge bg-transparent px-2 text-[11px] font-mono uppercase tracking-tighter whitespace-nowrap disabled:pointer-events-none disabled:text-dim disabled:border-edge",
         VARIANTS[variant],
         className,
       )}
@@ -44,7 +44,7 @@ export function IconBtn({
       type="button"
       {...rest}
       className={cn(
-        "focus-ring grid h-8 w-8 shrink-0 place-items-center rounded-none border-2 border-edge bg-transparent text-muted shadow-industrial hover:bg-[#0a0a0a] hover:text-ink disabled:pointer-events-none disabled:text-dim",
+        "focus-ring grid h-7 w-7 shrink-0 place-items-center rounded-none border-2 border-edge bg-transparent text-muted shadow-industrial hover:bg-[#0a0a0a] hover:text-ink disabled:pointer-events-none disabled:text-dim",
         active && "bg-accent text-[#050505] border-accent shadow-industrial",
         className,
       )}
@@ -94,7 +94,7 @@ export function NumField({
   return (
     <label
       className={cn(
-        "flex h-8 min-w-0 items-center gap-1.5 rounded-none border-2 border-edge bg-bg px-2 focus-within:border-accent disabled:text-dim disabled:border-edge",
+        "flex h-7 min-w-0 items-center gap-1.5 rounded-none border-2 border-edge bg-bg px-2 focus-within:border-accent disabled:text-dim disabled:border-edge",
         className,
       )}
       title={title}
@@ -154,7 +154,7 @@ export function TextField({
       onChange={(e) => onChange(e.target.value)}
       onBlur={onBlur}
       className={cn(
-        "h-8 w-full min-w-0 rounded-none border-2 border-edge bg-bg px-2 text-[11px] font-mono outline-none placeholder:text-dim focus:border-accent",
+        "h-7 w-full min-w-0 rounded-none border-2 border-edge bg-bg px-2 text-[11px] font-mono outline-none placeholder:text-dim focus:border-accent",
         className,
       )}
     />
@@ -183,7 +183,7 @@ export function Seg<T extends string>({
           title={o.title}
           onClick={() => onChange(o.value)}
           className={cn(
-            "h-7 flex-1 rounded-none border-2 border-edge px-2 text-[11px] font-mono uppercase whitespace-nowrap transition-colors",
+            "h-6 flex-1 rounded-none border-2 border-edge px-2 text-[11px] font-mono uppercase whitespace-nowrap transition-colors",
             value === o.value
               ? "bg-accent text-[#050505] border-accent shadow-industrial"
               : "text-muted hover:bg-[#0a0a0a] hover:text-ink hover:border-edge2",
@@ -214,7 +214,7 @@ export function Toggle({
       type="button"
       title={title}
       onClick={() => onChange(!checked)}
-      className={cn("flex h-8 items-center gap-2 rounded-none px-1.5 text-[11px] font-mono uppercase text-ink", className)}
+      className={cn("flex h-7 items-center gap-2 rounded-none px-1.5 text-[11px] font-mono uppercase text-ink", className)}
     >
       <span
         className={cn(
@@ -250,7 +250,7 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={cn("space-y-3 border-2 border-edge bg-panel p-3", className)}>
+    <section className={cn("space-y-2 border-2 border-edge bg-panel p-2", className)}>
       {title && (
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase text-ink tracking-tighter">
@@ -277,7 +277,7 @@ export function Hint({ children, tone = "info", className }: { children: ReactNo
   return (
     <div
       className={cn(
-        "flex gap-3 border-2 border-edge bg-panel2 p-3 text-[11px] leading-relaxed text-muted",
+        "flex gap-2 border-2 border-edge bg-panel2 p-2 text-[11px] leading-relaxed text-muted",
         tone === "warn" ? "border-accent text-accent bg-[#0d0a00]" : null,
         className,
       )}

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { FilePlus2, HelpCircle, Info, X } from "lucide-react";
+import { FilePlus2, HelpCircle, X } from "lucide-react";
 import { Btn, Hint, Kbd, Label, NumField, TextField } from "./kit";
 import { newProject, setDialog, useApp } from "../store/store";
 import { LIMITS } from "../model/types";
@@ -160,26 +160,22 @@ function HelpDialog() {
       onClose={() => setDialog(null)}
       wide
     >
-      <div className="space-y-5 text-[12px] leading-relaxed text-muted font-mono">
+      <div className="space-y-4 text-[12px] leading-relaxed text-muted font-mono">
         <p>
-          O Creative Flow 2D é um ambiente único: você desenha, organiza as partes, cria o esqueleto, anima e
-          exporta no mesmo documento, sem exportar nem importar entre módulos. As seis etapas são um guia,
-          não uma obrigação: você pode pular, voltar e usar qualquer ferramenta a qualquer momento. O botão{" "}
-          <b className="text-ink">Repouso / Animação</b> define se o canvas mostra a pose de descanso (arte
-          1:1) ou o quadro atual da animação.
+          Desenhe, organize as partes, crie o esqueleto, anime e exporte no mesmo documento.{" "}
+          <b className="text-ink">Repouso / Animação</b> alterna entre a pose de descanso e o quadro atual.
         </p>
 
         <div>
-          <Label className="mb-2">O fluxo em seis etapas</Label>
-          <ol className="space-y-1.5">
+          <Label className="mb-2">Etapas</Label>
+          <ol className="space-y-1">
             {STEP_ORDER.map((id, i) => (
               <li key={id} className="flex gap-2">
                 <span className="grid h-5 w-5 shrink-0 place-items-center rounded-none border-2 border-edge bg-panel2 text-[10px] font-mono font-bold text-ink">
                   {i + 1}
                 </span>
-                <span>
-                  <b className="text-ink">{STEP_LABEL[id]}</b> — {STEP_TAGLINE[id]}.
-                </span>
+                <span className="text-ink">{STEP_LABEL[id]}</span>{" — "}
+                <span>{STEP_TAGLINE[id]}</span>
               </li>
             ))}
           </ol>
@@ -190,106 +186,33 @@ function HelpDialog() {
           <div className="grid gap-x-8 md:grid-cols-2">
             <div>
               <Shortcut keys={["B"]} label="Pincel" />
-              <Shortcut keys={["L"]} label="Lápis pixel-perfect" />
+              <Shortcut keys={["L"]} label="Lápis" />
               <Shortcut keys={["E"]} label="Borracha" />
-              <Shortcut keys={["S"]} label="Seleção retangular" />
-              <Shortcut keys={["K"]} label="Ossos (criar, girar, mover)" />
-              <Shortcut keys={["J"]} label="Pivô da parte" />
-              <Shortcut keys={["H"]} label="Mover a tela" />
+              <Shortcut keys={["S"]} label="Seleção" />
+              <Shortcut keys={["K"]} label="Ossos" />
+              <Shortcut keys={["J"]} label="Pivô" />
+              <Shortcut keys={["H"]} label="Mover tela" />
             </div>
             <div>
               <Shortcut keys={["F"]} label="Ajustar à tela" />
               <Shortcut keys={["Espaço"]} label="Reproduzir / pausar" />
-              <Shortcut keys={["←", "→"]} label="Quadro anterior / próximo" />
-              <Shortcut keys={["Home", "End"]} label="Primeiro / último quadro" />
+              <Shortcut keys={["←", "→"]} label="Quadro" />
               <Shortcut keys={["Ctrl", "Z"]} label="Desfazer" />
               <Shortcut keys={["Ctrl", "Shift", "Z"]} label="Refazer" />
-              <Shortcut keys={["1", "…", "6"]} label="Ir para a etapa" />
+              <Shortcut keys={["1", "…", "6"]} label="Etapa" />
             </div>
           </div>
         </div>
 
         <div>
-          <Label className="mb-2">Boas práticas deste MVP</Label>
-          <ul className="list-disc space-y-1.5 pl-5">
-            <li>
-              Desenhe cada parte em sua camada, ou desenhe junto e separe com a seleção retangular na etapa
-              Camadas.
-            </li>
-            <li>
-              O pivô é o ponto de articulação da parte. O osso criado no pivô gira a parte em torno dele; o
-              osso é uma transformação rígida (sem deformação).
-            </li>
-            <li>
-              Crie ossos e edite o esqueleto no modo <b className="text-ink">Repouso</b>. Gire e mova ossos
-              no modo <b className="text-ink">Animação</b>: cada edição grava uma chave no quadro atual.
-            </li>
-            <li>
-              Para criar um osso filho, comece o arrasto na ponta (ou na origem) do osso pai. Clique em um
-              osso para selecioná-lo.
-            </li>
-            <li>
-              O desenho permanece editável em qualquer etapa. Em camadas ligadas a ossos, edite a arte no
-              modo Repouso para manter os pixels nítidos; no modo Animação o traço é ajustado à arte
-              original pela transformação do osso.
-            </li>
-            <li>
-              Quadro a quadro: ative "Quadro a quadro" na camada ativa; o desenho base vira o primeiro cel e
-              cada quadro novo é copiado do anterior. O onion skin mostra o quadro anterior em 30%.
-            </li>
+          <Label className="mb-2">Limitações do MVP</Label>
+          <ul className="space-y-1 text-[11px]">
+            <li>Transformações rígidas (sem skinning, IK ou deformação).</li>
+            <li>Um osso por camada; sem máscaras, mesclagem ou efeitos.</li>
+            <li>Interpolação linear entre chaves; sem editor de curvas.</li>
+            <li>Projeto em JSON local; nada de nuvem.</li>
           </ul>
         </div>
-
-        <div>
-          <Label className="mb-2">Arquivos e exportação</Label>
-          <ul className="list-disc space-y-1.5 pl-5">
-            <li>
-              <b className="text-ink">Salvar</b> baixa um arquivo <code>.cflow.json</code> com documento,
-              camadas, conteúdo raster (PNG embutido), pivôs, esqueleto, hierarquia, chaves, cels e
-              configuração de animação. <b className="text-ink">Abrir</b> reabre exatamente esse estado.
-              Nada é enviado para a nuvem: tudo fica no seu computador.
-            </li>
-            <li>
-              Exportação: PNG do quadro atual, spritesheet (PNG + JSON com grade, retângulos e fps) ou
-              sequência de quadros em .zip. Todas preservam a transparência e as dimensões do documento.
-            </li>
-            <li>
-              Para Godot: importe o PNG da spritesheet como textura e use o JSON para montar o
-              SpriteFrames/AnimatedSprite2D. O espaçamento entre sprites evita vazamento de pixels.
-            </li>
-          </ul>
-        </div>
-
-        <div>
-          <Label className="mb-2">Limitações conhecidas deste MVP</Label>
-          <ul className="list-disc space-y-1.5 pl-5">
-            <li>
-              Transformações rígidas: não há skinning, pesos, deformação de malha, IK ou simulação física.
-            </li>
-            <li>
-              Um osso por camada; sem máscaras, modos de mesclagem ou efeitos avançados.
-            </li>
-            <li>
-              Interpolação linear entre chaves; sem curvas de aceleração nem editor de curvas.
-            </li>
-            <li>
-              Desenho em camada ligada a osso no modo Animação é ajustado à arte original; para pixels
-              exatos, desenhe no modo Repouso.
-            </li>
-            <li>
-              A seleção retangular atua no modo Repouso e não move pixels: ela separa, apaga ou cancela.
-            </li>
-            <li>Sem vetores, IA, plugins, colaboração, contas ou nuvem — fora do escopo por decisão.</li>
-          </ul>
-        </div>
-
-        <Hint>
-          <span className="flex gap-2 font-mono">
-            <Info size={14} className="mt-0.5 shrink-0" />
-            O arquivo de projeto é JSON com PNGs em base64: simples de inspecionar e versionar, mas pesado
-            para documentos muito grandes.
-          </span>
-        </Hint>
       </div>
     </Overlay>
   );

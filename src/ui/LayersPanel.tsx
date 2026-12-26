@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -58,6 +58,15 @@ function LayerRow({
   };
   const cels = D.celModeOf(layer);
 
+  // Sai do modo de renomear quando outra camada é selecionada, para não
+  // deixar um campo de edição "colado" na linha da camada anterior.
+  useEffect(() => {
+    if (!active) {
+      setEditing(false);
+      setDraft(layer.name);
+    }
+  }, [active]);
+
   return (
     <div
       onClick={() => selectLayer(layer.id)}
@@ -66,8 +75,8 @@ function LayerRow({
         active ? "border-accent bg-[#1a1a1a]" : "border-transparent hover:bg-[#0a0a0a]",
       )}
     >
-      <div className="flex items-center gap-0.5">
-        <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <IconBtn
             title={layer.visible ? "Ocultar camada" : "Exibir camada"}
             onClick={(e) => {

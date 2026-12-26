@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Brush, Eraser, Lightbulb, Maximize, Pencil, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Brush, Eraser, Maximize, Pencil, X, ZoomIn, ZoomOut } from "lucide-react";
 import { cn } from "../utils/cn";
 import {
   addLayer,
@@ -76,102 +76,72 @@ function barText(className: string) {
 function OptionsBar() {
   const app = useApp();
   const tool = app.tool;
-  const mode = app.mode;
   return (
     <div
       className="absolute top-4 left-1/2 z-20 flex h-10 max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-2 overflow-hidden rounded-none border-2 border-edge bg-bg px-2.5 whitespace-nowrap shadow-industrial"
     >
-      {(tool === "brush" || tool === "pencil" || tool === "eraser") && (
+      {tool === "brush" && (
         <>
-          {tool === "brush" && (
-            <>
-              <Brush size={14} className="shrink-0 text-accent" />
-              <span className={barText("text-ink")}>PINCEL</span>
-              <span className={barText("text-dim")}>TAMANHO</span>
-              <input
-                type="range"
-                min={1}
-                max={80}
-                value={app.brushSize}
-                onChange={(e) => setBrushSize(Number(e.target.value))}
-                className="w-24"
-              />
-              <span className="w-9 text-right text-[11.5px] text-ink tabular-nums font-sans">
-                {app.brushSize}px
-              </span>
-              <div className="h-5 w-[2px] bg-edge2" />
-              <ColorPick />
-            </>
-          )}
-          {tool === "pencil" && (
-            <>
-              <Pencil size={14} className="shrink-0 text-accent" />
-              <span className={barText("text-ink")}>LÁPIS</span>
-              <span className={barText("text-dim")}>PIXEL</span>
-              <input
-                type="range"
-                min={1}
-                max={8}
-                value={app.pencilSize}
-                onChange={(e) => setPencilSize(Number(e.target.value))}
-                className="w-20"
-              />
-              <span className="w-8 text-right text-[11.5px] text-ink tabular-nums font-sans">
-                {app.pencilSize}px
-              </span>
-              <div className="h-5 w-[2px] bg-edge2" />
-              <ColorPick />
-            </>
-          )}
-          {tool === "eraser" && (
-            <>
-              <Eraser size={14} className="shrink-0 text-accent" />
-              <span className={barText("text-ink")}>BORRACHA</span>
-              <span className={barText("text-dim")}>TAMANHO</span>
-              <input
-                type="range"
-                min={2}
-                max={120}
-                value={app.eraserSize}
-                onChange={(e) => setEraserSize(Number(e.target.value))}
-                className="w-24"
-              />
-              <span className="w-9 text-right text-[11.5px] text-ink tabular-nums font-sans">
-                {app.eraserSize}px
-              </span>
-            </>
-          )}
+          <Brush size={14} className="shrink-0 text-accent" />
+          <span className={barText("text-ink")}>PINCEL</span>
+          <span className={barText("text-dim")}>TAMANHO</span>
+          <input
+            type="range"
+            min={1}
+            max={80}
+            value={app.brushSize}
+            onChange={(e) => setBrushSize(Number(e.target.value))}
+            className="w-24"
+          />
+          <span className="w-9 text-right text-[11.5px] text-ink tabular-nums font-sans">
+            {app.brushSize}px
+          </span>
+          <div className="h-5 w-[2px] bg-edge2" />
+          <ColorPick />
         </>
       )}
-      {tool === "select" && (
-        <span className={barText("text-muted")}>
-          <b className="text-ink font-mono">SELEÇÃO RETANGULAR</b> · arraste sobre a arte; depois use o painel
-          Camadas para separar
-        </span>
-      )}
-      {tool === "bone" &&
-        (mode === "rest" ? (
-          <span className={barText("text-muted")}>
-            <b className="text-ink font-mono">OSSO</b> · arraste para criar (comece na ponta de um osso para
-            criar um filho) · arraste o corpo para girar
+      {tool === "pencil" && (
+        <>
+          <Pencil size={14} className="shrink-0 text-accent" />
+          <span className={barText("text-ink")}>LÁPIS</span>
+          <span className={barText("text-dim")}>PIXEL</span>
+          <input
+            type="range"
+            min={1}
+            max={8}
+            value={app.pencilSize}
+            onChange={(e) => setPencilSize(Number(e.target.value))}
+            className="w-20"
+          />
+          <span className="w-8 text-right text-[11.5px] text-ink tabular-nums font-sans">
+            {app.pencilSize}px
           </span>
-        ) : (
-          <span className={barText("text-muted")}>
-            <b className="text-ink font-mono">OSSO</b> · arraste o corpo para girar · arraste o círculo de
-            origem para mover · grava chave no quadro {app.frame}
+          <div className="h-5 w-[2px] bg-edge2" />
+          <ColorPick />
+        </>
+      )}
+      {tool === "eraser" && (
+        <>
+          <Eraser size={14} className="shrink-0 text-accent" />
+          <span className={barText("text-ink")}>BORRACHA</span>
+          <span className={barText("text-dim")}>TAMANHO</span>
+          <input
+            type="range"
+            min={2}
+            max={120}
+            value={app.eraserSize}
+            onChange={(e) => setEraserSize(Number(e.target.value))}
+            className="w-24"
+          />
+          <span className="w-9 text-right text-[11.5px] text-ink tabular-nums font-sans">
+            {app.eraserSize}px
           </span>
-        ))}
-      {tool === "pivot" && (
-        <span className={barText("text-muted")}>
-          <b className="text-ink font-mono">PIVÔ</b> · clique no ponto de articulação da camada ativa; arraste
-          para ajustar
-        </span>
+        </>
       )}
-      {tool === "pan" && (
-        <span className={barText("text-muted")}>
-          <b className="text-ink font-mono">MOVER A TELA</b> · arraste · roda do mouse = zoom
-        </span>
-      )}
+      {tool === "select" && <span className={barText("text-ink")}><b className="font-mono">SELEÇÃO</b></span>}
+      {tool === "bone" && <span className={barText("text-ink")}><b className="font-mono">OSSO</b></span>}
+      {tool === "pivot" && <span className={barText("text-ink")}><b className="font-mono">PIVÔ</b></span>}
+      {tool === "pan" && <span className={barText("text-ink")}><b className="font-mono">MOVER TELA</b></span>}
     </div>
   );
 }
@@ -222,37 +192,32 @@ function HintCard() {
   return (
     <div className="pointer-events-none absolute bottom-4 left-0 right-[176px] z-20 flex justify-center pl-4">
       <div
-        className="pointer-events-auto flex max-w-3xl flex-wrap items-start gap-x-3 gap-y-2 rounded-none border-2 border-accent bg-bg p-2 pl-3 shadow-industrial"
+        className="pointer-events-auto flex max-w-3xl items-center gap-2 rounded-none border-2 border-edge bg-bg px-2 py-1 shadow-industrial"
       >
-        <div className="flex min-w-[240px] flex-1 items-start gap-2">
-          <Lightbulb size={15} className="mt-0.5 shrink-0 text-accent" />
-          <p className="text-[11px] leading-relaxed text-ink font-sans">{hint.text}</p>
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-1">
-          {hint.actions.map((a, i) => (
-            <button
-              key={`${a.kind}-${a.label}`}
-              type="button"
-              onClick={() => runHintAction(a)}
-              className={cn(
-                "h-7 rounded-none border-2 border-edge px-2 text-[11px] font-mono uppercase whitespace-nowrap transition-colors",
-                i === 0
-                  ? "bg-accent text-[#050505] border-accent shadow-industrial"
-                  : "text-muted hover:bg-[#0a0a0a] hover:text-ink hover:border-edge2",
-              )}
-            >
-              {a.label}
-            </button>
-          ))}
+        <p className="text-[10px] leading-none text-muted font-sans">{hint.text}</p>
+        {hint.actions.map((a, i) => (
           <button
+            key={`${a.kind}-${a.label}`}
             type="button"
-            title="Dispensar sugestão"
-            onClick={() => dismissHint(hint.key)}
-            className="grid h-7 w-7 place-items-center rounded-none border-2 border-edge text-dim hover:bg-[#0a0a0a] hover:text-ink"
+            onClick={() => runHintAction(a)}
+            className={cn(
+              "h-6 rounded-none border-2 border-edge px-2 text-[10px] font-mono uppercase whitespace-nowrap transition-colors",
+              i === 0
+                ? "bg-accent text-[#050505] border-accent shadow-industrial"
+                : "text-muted hover:bg-[#0a0a0a] hover:text-ink hover:border-edge2",
+            )}
           >
-            <X size={13} />
+            {a.label}
           </button>
-        </div>
+        ))}
+        <button
+          type="button"
+          title="Dispensar sugestão"
+          onClick={() => dismissHint(hint.key)}
+          className="grid h-6 w-6 place-items-center rounded-none border-2 border-edge text-dim hover:bg-[#0a0a0a] hover:text-ink"
+        >
+          <X size={11} />
+        </button>
       </div>
     </div>
   );
@@ -261,20 +226,20 @@ function HintCard() {
 function ZoomCluster() {
   const app = useApp();
   return (
-    <div className="absolute right-4 bottom-4 z-20 flex h-9 items-center gap-0.5 rounded-none border-2 border-edge bg-bg px-1 shadow-industrial">
+    <div className="absolute right-4 bottom-4 z-20 flex h-8 items-center gap-0.5 rounded-none border-2 border-edge bg-bg px-0.5 shadow-industrial">
       <button
         type="button"
         title="Reduzir zoom"
         onClick={() => zoomBy(1 / 1.25)}
-        className="grid h-7 w-7 place-items-center rounded-none border-2 border-edge text-muted hover:bg-[#0a0a0a] hover:text-ink"
+        className="grid h-6 w-6 place-items-center rounded-none border-2 border-edge text-muted hover:bg-[#0a0a0a] hover:text-ink"
       >
-        <ZoomOut size={14} />
+        <ZoomOut size={12} />
       </button>
       <button
         type="button"
         title="Zoom 100%"
         onClick={() => zoomTo(1)}
-        className="h-7 w-14 rounded-none border-2 border-edge text-[11px] font-mono tabular-nums text-ink"
+        className="h-6 w-12 rounded-none border-2 border-edge text-[10px] font-mono tabular-nums text-ink"
       >
         {Math.round(app.view.zoom * 100)}%
       </button>
@@ -282,18 +247,18 @@ function ZoomCluster() {
         type="button"
         title="Aumentar zoom"
         onClick={() => zoomBy(1.25)}
-        className="grid h-7 w-7 place-items-center rounded-none border-2 border-edge text-muted hover:bg-[#0a0a0a] hover:text-ink"
+        className="grid h-6 w-6 place-items-center rounded-none border-2 border-edge text-muted hover:bg-[#0a0a0a] hover:text-ink"
       >
-        <ZoomIn size={14} />
+        <ZoomIn size={12} />
       </button>
-      <div className="mx-0.5 h-5 w-[2px] bg-edge2" />
+      <div className="mx-0.5 h-4 w-[2px] bg-edge2" />
       <button
         type="button"
         title="Ajustar à tela (F)"
         onClick={() => fitView()}
-        className="grid h-7 w-7 place-items-center rounded-none border-2 border-edge text-muted hover:bg-[#0a0a0a] hover:text-ink"
+        className="grid h-6 w-6 place-items-center rounded-none border-2 border-edge text-muted hover:bg-[#0a0a0a] hover:text-ink"
       >
-        <Maximize size={13} />
+        <Maximize size={11} />
       </button>
     </div>
   );

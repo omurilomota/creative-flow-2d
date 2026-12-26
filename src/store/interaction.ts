@@ -311,6 +311,7 @@ function beginSelect(p: Vec2): void {
     toast("Selecione uma camada para recortar.", "warn");
     return;
   }
+  st.selection = null;
   const c = clampToDoc(p);
   g = { kind: "select", anchor: c, current: c };
   touch();

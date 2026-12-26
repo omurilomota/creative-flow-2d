@@ -9,7 +9,6 @@ import {
   Download,
   Film,
   Image as ImageIcon,
-  Info,
   Layers,
   Plus,
   Puzzle,
@@ -70,7 +69,7 @@ import {
 } from "../store/store";
 import * as D from "../model/document";
 import { LIMITS, type Bone as BoneType, type Doc, type Layer } from "../model/types";
-import { angleOf, apply, degToRad, radToDeg, worldMatrices } from "../model/transform";
+import { angleOf, degToRad, radToDeg, worldMatrices } from "../model/transform";
 import { getFlowStatus, jointForPartName, STEP_LABEL, STEP_TAGLINE } from "../model/flow";
 import type { SheetLayout } from "../model/exportPlan";
 import { Btn, Divider, Hint, IconBtn, Kbd, Label, NumField, Panel, Seg, TextField, Toggle } from "./kit";
@@ -105,84 +104,57 @@ function ArtPanel() {
   const changed = size.w !== app.doc.width || size.h !== app.doc.height;
 
   return (
-    <>
-      <Panel title="Documento" icon={<ImageIcon size={13} />}>
-        <label className="block space-y-1">
-          <Label>Nome do projeto</Label>
-          <TextField value={app.doc.name} onChange={renameProject} title="Nome usado nos arquivos exportados" />
-        </label>
-        <div className="space-y-1">
-          <Label>Tamanho da arte (px)</Label>
-          <div className="flex items-center gap-1.5">
-            <NumField
-              label="Largura"
-              value={size.w}
-              min={LIMITS.minSize}
-              max={LIMITS.maxSize}
-              className="flex-1"
-              title="Largura do documento"
-              onChange={(v) => setSize((p) => ({ ...p, w: Math.round(v) }))}
-            />
-            <NumField
-              label="Altura"
-              value={size.h}
-              min={LIMITS.minSize}
-              max={LIMITS.maxSize}
-              className="flex-1"
-              title="Altura do documento"
-              onChange={(v) => setSize((p) => ({ ...p, h: Math.round(v) }))}
-            />
-            <Btn
-              variant="outline"
-              disabled={!changed || !valid}
-              onClick={() => applyDocSize(size.w, size.h)}
-              title="Aplicar o novo tamanho (mantém a arte ancorada no canto superior esquerdo)"
-            >
-              Aplicar
-            </Btn>
-          </div>
-          <p className="text-[10.5px] leading-relaxed text-dim font-mono">
-            Redimensionar pode cortar a arte nas bordas. Ctrl+Z desfaz.
-          </p>
-        </div>
-        <label className="flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-none border-2 border-edge2 px-2.5 text-[11px] font-mono uppercase text-dim transition-colors hover:bg-[#0a0a0a]">
-          <ImageIcon size={14} />
-          Importar PNG como camada
-          <input
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              e.target.value = "";
-              if (f) void importImageFile(f);
-            }}
+    <Panel title="Documento" icon={<ImageIcon size={13} />}>
+      <label className="block space-y-1">
+        <Label>Nome do projeto</Label>
+        <TextField value={app.doc.name} onChange={renameProject} title="Nome usado nos arquivos exportados" />
+      </label>
+      <div className="space-y-1">
+        <Label>Tamanho da arte (px)</Label>
+        <div className="flex items-center gap-1.5">
+          <NumField
+            label="Largura"
+            value={size.w}
+            min={LIMITS.minSize}
+            max={LIMITS.maxSize}
+            className="flex-1"
+            title="Largura do documento"
+            onChange={(v) => setSize((p) => ({ ...p, w: Math.round(v) }))}
           />
-        </label>
-      </Panel>
-
-      <Panel title="Desenho" icon={<Activity size={13} />}>
-        <Hint>
-          <span className="font-mono">
-            <b className="text-ink">Pincel (B)</b> para traços suaves, <b className="text-ink">Lápis (L)</b>{" "}
-            para pixels nítidos e <b className="text-ink">Borracha (E)</b> para apagar. O fundo é
-            transparente.
-          </span>
-        </Hint>
-        <Hint>
-          <span className="font-mono">
-            Desenhe cada parte do personagem em uma <b className="text-ink">camada separada</b> — ou
-            desenhe tudo junto e separe depois com a seleção retangular.
-          </span>
-        </Hint>
-        <Hint>
-          <span className="font-mono">
-            Roda do mouse = zoom no cursor. <b className="text-ink">Mover a tela (H)</b> ou botão do meio do
-            mouse = arrastar a tela. <Kbd>F</Kbd> ajusta à tela.
-          </span>
-        </Hint>
-      </Panel>
-    </>
+          <NumField
+            label="Altura"
+            value={size.h}
+            min={LIMITS.minSize}
+            max={LIMITS.maxSize}
+            className="flex-1"
+            title="Altura do documento"
+            onChange={(v) => setSize((p) => ({ ...p, h: Math.round(v) }))}
+          />
+          <Btn
+            variant="outline"
+            disabled={!changed || !valid}
+            onClick={() => applyDocSize(size.w, size.h)}
+            title="Aplicar o novo tamanho (mantém a arte ancorada no canto superior esquerdo)"
+          >
+            Aplicar
+          </Btn>
+        </div>
+      </div>
+      <label className="flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-none border-2 border-edge2 px-2.5 text-[11px] font-mono uppercase text-dim transition-colors hover:bg-[#0a0a0a]">
+        <ImageIcon size={14} />
+        Importar PNG como camada
+        <input
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) void importImageFile(f);
+          }}
+        />
+      </label>
+    </Panel>
   );
 }
 
@@ -215,24 +187,12 @@ function LayersStepPanel() {
                 Cancelar seleção
               </Btn>
             </div>
-            <p className="text-[10.5px] leading-relaxed text-dim font-mono">
-              A parte é recortada da camada {layer ? `“${layer.name}”` : "ativa"} para uma nova camada, já
-              marcada como parte. O desenho original é preservado: Ctrl+Z desfaz.
-            </p>
           </>
         ) : (
-          <>
-            <Hint>
-              <span className="font-mono">
-                Escolha <b className="text-ink">Seleção (S)</b> e arraste um retângulo ao redor de uma parte
-                na tela. Depois clique em “Separar em nova camada”.
-              </span>
-            </Hint>
-            <Btn variant="outline" className="w-full" onClick={() => setTool("select")}>
-              <SquareDashed size={14} />
-              Usar seleção retangular <Kbd>S</Kbd>
-            </Btn>
-          </>
+          <Btn variant="outline" className="w-full" onClick={() => setTool("select")}>
+            <SquareDashed size={14} />
+            Usar seleção retangular <Kbd>S</Kbd>
+          </Btn>
         )}
       </Panel>
 
@@ -273,20 +233,6 @@ function LayersStepPanel() {
         ) : (
           <EmptyNote>Nenhuma camada selecionada. Escolha uma no painel Camadas abaixo.</EmptyNote>
         )}
-      </Panel>
-
-      <Panel title="Organização" icon={<Info size={15} />}>
-        <Hint>
-          <span className="font-mono">
-            No painel <b className="text-ink">Camadas</b> abaixo: olho exibe/oculta, cadeado bloqueia, duplo
-            clique renomeia, setas reordenam. Camadas de baixo ficam atrás.
-          </span>
-        </Hint>
-        <Hint>
-          <span className="font-mono">
-            O PNG importado entra como uma nova camada centralizada, na posição original dos pixels.
-          </span>
-        </Hint>
       </Panel>
     </>
   );
@@ -428,28 +374,6 @@ function PartsPanel() {
           </div>
         )}
       </Panel>
-
-      <Panel title="Como preparar" icon={<Info size={13} />}>
-        <Hint>
-          <span className="font-mono">
-            Cada parte precisa de um <b className="text-ink">pivô</b> no ponto em que ela articula (ombro,
-            quadril, pescoço). Escolha a ferramenta <b className="text-ink">Pivô (J)</b>, selecione a camada
-            e clique no ponto.
-          </span>
-        </Hint>
-        <Hint>
-          <span className="font-mono">
-            O osso criado no pivô gira a parte em torno dele. As partes continuam editáveis: volte à Arte
-            quando quiser — pivô, osso e animação são mantidos.
-          </span>
-        </Hint>
-        <Hint>
-          <span className="font-mono">
-            <b className="text-ink">Ainda unido?</b> Se uma parte está desenhada junto com o tronco, use a
-            etapa Camadas para recortá-la com a seleção retangular.
-          </span>
-        </Hint>
-      </Panel>
     </>
   );
 }
@@ -482,13 +406,6 @@ function flattenBones(bones: BoneType[]): { bone: BoneType; depth: number }[] {
     }
   }
   return out;
-}
-
-function boneOriginText(doc: Doc, boneId: string): string {
-  const world = worldMatrices(doc.bones).get(boneId);
-  if (!world) return "—";
-  const p = apply(world, { x: 0, y: 0 });
-  return `${Math.round(p.x)}, ${Math.round(p.y)}`;
 }
 
 function boneRestAngleDeg(doc: Doc, boneId: string): number {
@@ -610,14 +527,6 @@ function RigPanel() {
               digits={0}
             />
           </div>
-          <p className="text-[10.5px] leading-relaxed text-dim font-mono">
-            Origem no repouso: ({boneOriginText(doc, selected.id)}) px · Camadas vinculadas:{" "}
-            {D.boundLayersOf(doc, selected.id).length === 0
-              ? "nenhuma"
-              : D.boundLayersOf(doc, selected.id)
-                  .map((l) => l.name)
-                  .join(", ")}
-          </p>
           <Btn variant="outline" className="w-full" onClick={() => deleteBone(selected.id)}>
             <Trash2 size={13} />
             Remover osso
@@ -630,11 +539,7 @@ function RigPanel() {
           <EmptyNote>
             Nenhuma parte marcada. Marque as camadas na etapa <b className="text-ink">Partes</b>.
           </EmptyNote>
-        ) : unbound.length === 0 ? (
-          <Hint>
-            <span className="font-mono">Todas as partes seguem um osso. Gire um osso no modo Animação para ver o resultado.</span>
-          </Hint>
-        ) : (
+        ) : unbound.length === 0 ? null : (
           <div className="space-y-1.5">
             {unbound.map((layer) => (
               <div key={layer.id} className="border-2 border-accent bg-[#0d0a00] p-2">
@@ -821,12 +726,6 @@ function AnimPanel() {
                 <Trash2 size={13} />
               </Btn>
             </div>
-            <Hint>
-              <span className="font-mono">
-                Arrastar um osso na tela grava a chave automaticamente neste quadro. Mova o playhead, gire
-                outros ossos e crie novas poses.
-              </span>
-            </Hint>
           </>
         )}
       </Panel>
@@ -842,10 +741,6 @@ function AnimPanel() {
             Colar no quadro
           </Btn>
         </div>
-        <p className="text-[10.5px] leading-relaxed text-dim font-mono">
-          Copiar pose captura todos os ossos com chave no quadro atual; colar grava essa pose no quadro
-          atual. Use para repetir poses ou segurar o movimento.
-        </p>
       </Panel>
 
       <Panel
@@ -894,21 +789,9 @@ function AnimPanel() {
               label={<span className="font-mono">Onion skin do quadro anterior</span>}
               title="Mostra o desenho do quadro anterior com 30% de opacidade"
             />
-            <Hint>
-              <span className="font-mono">
-                Desenhe com o pincel (B) no quadro atual: o cel é criado automaticamente como cópia do
-                anterior. O desenho base nunca é apagado.
-              </span>
-            </Hint>
           </>
         ) : (
           <>
-            <Hint>
-              <span className="font-mono">
-                Anime esta camada sem ossos, desenhando cada quadro. O desenho base vira o primeiro cel e
-                continua preservado.
-              </span>
-            </Hint>
             <Btn variant="outline" className="w-full" onClick={enableCelMode}>
               <Film size={13} />
               Ativar quadro a quadro
@@ -931,9 +814,6 @@ function AnimPanel() {
           />
           <Toggle checked={doc.anim.loop} onChange={setLoop} label="Loop" title="Repetir a animação ao chegar ao fim" />
         </div>
-        <p className="text-[10.5px] leading-relaxed text-dim font-mono">
-          Diminuir a duração remove as chaves que ficam depois do novo último quadro (Ctrl+Z desfaz).
-        </p>
       </Panel>
     </>
   );
@@ -1188,20 +1068,6 @@ function ExportPanel() {
             Exportar para Godot (.zip)
           </Btn>
         </div>
-
-        <Hint>
-          <span className="font-mono">
-            <b className="text-ink">Godot:</b> use o PNG como textura e o JSON (grade, retângulos e fps)
-            para montar o SpriteFrames/AnimatedSprite2D. A exportação sempre usa a animação completa (modo
-            Animação), com fundo transparente e as dimensões do documento.
-          </span>
-        </Hint>
-        <Hint>
-          <span className="font-mono">
-            O spritesheet tem {doc.anim.duration} quadros. Para reduzir o tamanho, exporte em 0,5×, ative
-            o “Trim automático” ou aumente o espaçamento para evitar vazamento entre células.
-          </span>
-        </Hint>
       </Panel>
     </>
   );
