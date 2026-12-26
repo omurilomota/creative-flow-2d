@@ -132,8 +132,8 @@ function BoneTrackRow({
           style={{ left: f * cellW + cellW / 2 }}
         >
           <Diamond
-            size={8}
-            className="size-8"
+            size={6}
+            className="size-6"
             fill={f === frame ? "#eab308" : "#f97316"}
           />
         </button>
@@ -187,7 +187,7 @@ function CelTrackRow({
             >
               <span
                 className={cn(
-                  "block h-[9px] w-[9px] rounded-none",
+                  "block h-[7px] w-[7px] rounded-none",
                   f === frame ? "bg-accent" : "bg-accent2",
                 )}
               />

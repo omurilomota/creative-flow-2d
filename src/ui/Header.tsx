@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Image, Redo2, Undo2 } from "lucide-react";
+import { ChevronDown, ExternalLink, Image, Redo2, Undo2 } from "lucide-react";
 import { Btn, IconBtn } from "./kit";
 import {
   AUTO_SAVE_KEY,
@@ -173,6 +173,13 @@ export function Header() {
         </div>
         <Btn variant="outline" onClick={() => setDialog("help")} title="Guia rápido, atalhos e limitações do MVP">
           Ajuda
+        </Btn>
+        <Btn
+          variant="ghost"
+          onClick={() => window.open("/docs/introducao.md", "_blank", "noopener")}
+          title="Abrir a documentação completa em uma nova aba"
+        >
+          Documentação <ExternalLink size={11} />
         </Btn>
       </div>
     </header>
