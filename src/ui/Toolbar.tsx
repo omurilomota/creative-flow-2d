@@ -1,0 +1,56 @@
+import type { LucideIcon } from "lucide-react";
+import { Bone, Brush, Crosshair, Eraser, Hand, Maximize, Pencil, SquareDashed } from "lucide-react";
+import { cn } from "../utils/cn";
+import { fitView, setTool, useApp } from "../store/store";
+import type { ToolId } from "../model/flow";
+
+const TOOLS: { id: ToolId; icon: LucideIcon; label: string; key: string; groupStart?: boolean }[] = [
+  { id: "select", icon: SquareDashed, label: "Seleção retangular", key: "S" },
+  { id: "brush", icon: Brush, label: "Pincel", key: "B" },
+  { id: "pencil", icon: Pencil, label: "Lápis pixel-perfect", key: "L" },
+  { id: "eraser", icon: Eraser, label: "Borracha", key: "E" },
+  { id: "bone", icon: Bone, label: "Ossos (criar, girar, mover)", key: "K", groupStart: true },
+  { id: "pivot", icon: Crosshair, label: "Pivô da parte", key: "J", groupStart: true },
+  { id: "pan", icon: Hand, label: "Mover a tela", key: "H", groupStart: true },
+];
+
+export function Toolbar() {
+  const app = useApp();
+  return (
+    <div className="flex w-12 shrink-0 flex-col items-center gap-1 border-r border-edge bg-panel py-2">
+      {TOOLS.map((t) => {
+        const Icon = t.icon;
+        const active = app.tool === t.id;
+        return (
+          <div key={t.id} className="w-full">
+            {t.groupStart && <div className="mx-auto mb-1 h-px w-6 bg-edge" />}
+            <div className="flex w-full justify-center">
+              <button
+                type="button"
+                title={`${t.label} (${t.key})`}
+                onClick={() => setTool(t.id)}
+                className={cn(
+                  "focus-ring grid h-9 w-9 place-items-center rounded-xl transition-colors",
+                  active
+                    ? "bg-accent/15 text-accent ring-1 ring-accent/40"
+                    : "text-muted hover:bg-panel2 hover:text-ink",
+                )}
+              >
+                <Icon size={17} strokeWidth={1.9} />
+              </button>
+            </div>
+          </div>
+        );
+      })}
+      <div className="my-1 h-px w-6 bg-edge" />
+      <button
+        type="button"
+        title="Ajustar o documento à tela (F)"
+        onClick={() => fitView()}
+        className="focus-ring grid h-9 w-9 place-items-center rounded-xl text-muted transition-colors hover:bg-panel2 hover:text-ink"
+      >
+        <Maximize size={16} strokeWidth={1.9} />
+      </button>
+    </div>
+  );
+}
