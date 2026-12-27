@@ -79,6 +79,8 @@ export const FIGHT = {
   collar: { x: 359, y: 203, w: 46, h: 13 },
   emblem: { cx: 380, cy: 254 },
   neck: { x: 372, y: 191, w: 16, h: 14 },
+  /** Faixa peitoral / detalhe da camisa, pintada sobre o tronco. */
+  detalheRoupa: { x: 358, y: 226, w: 44, h: 10 },
   torso: {
     x: 342,
     y: 196,
@@ -113,6 +115,7 @@ export const FIGHT_RASTER = {
   earL: "demo_raster_fight_ear_l",
   earR: "demo_raster_fight_ear_r",
   collar: "demo_raster_fight_collar",
+  detalheRoupa: "demo_raster_fight_detalhe_roupa",
   emblem: "demo_raster_fight_emblem",
   torso: "demo_raster_fight_torso",
   armL: "demo_raster_fight_arm_l",
@@ -554,6 +557,7 @@ function buildFightDoc(): Doc {
   const shoeR = insertLayer(doc, newLayer("Tênis direito", { image: FIGHT_RASTER.shoeR }));
   const torso = insertLayer(doc, newLayer("Tronco", { image: FIGHT_RASTER.torso }));
   const collar = insertLayer(doc, newLayer("Colar", { image: FIGHT_RASTER.collar }));
+  const detalheRoupa = insertLayer(doc, newLayer("Detalhe da roupa", { image: FIGHT_RASTER.detalheRoupa }));
   const emblem = insertLayer(doc, newLayer("Emblema", { image: FIGHT_RASTER.emblem }));
   const earL = insertLayer(doc, newLayer("Orelha esquerda", { image: FIGHT_RASTER.earL }));
   const earR = insertLayer(doc, newLayer("Orelha direita", { image: FIGHT_RASTER.earR }));
@@ -599,6 +603,7 @@ function buildFightDoc(): Doc {
   };
   bind(torso, body, FIGHT.torso.pelvis);
   bind(collar, body, { x: FIGHT.collar.x + FIGHT.collar.w / 2, y: FIGHT.collar.y + FIGHT.collar.h / 2 });
+  bind(detalheRoupa, body, { x: FIGHT.detalheRoupa.x + FIGHT.detalheRoupa.w / 2, y: FIGHT.detalheRoupa.y + FIGHT.detalheRoupa.h / 2 });
   bind(emblem, body, { x: FIGHT.emblem.cx, y: FIGHT.emblem.cy });
   bind(head, bNeck, FIGHT.torso.neck);
   bind(hair, bNeck, FIGHT.torso.neck);

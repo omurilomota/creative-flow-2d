@@ -38,6 +38,7 @@ const IRIS = "#4a2c14";
 const SKIN_DEEP = "#d9966e";
 const COLLAR = "#f8fafc";
 const EMBLEM = "#fbbf24";
+const DETALHE_ROUPA = "#1e3a8a";
 
 function ellipse(ctx: C2D, cx: number, cy: number, rx: number, ry: number, fill: string, outline = true, lw = 3.5): void {
   ctx.beginPath();
@@ -398,6 +399,22 @@ function drawFightEmblem(ctx: C2D): void {
   ctx.stroke();
 }
 
+function drawFightDetalheRoupa(ctx: C2D): void {
+  const { x, y, w, h } = FIGHT.detalheRoupa;
+  // faixa peitoral / detalhe da camisa (roupa), desenhada sobre o tronco
+  roundRect(ctx, x, y, w, h, 5, DETALHE_ROUPA);
+  // costura central no detalhe
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = OUTFIT_LIGHT;
+  ctx.beginPath();
+  ctx.moveTo(x + w / 2, y + 2);
+  ctx.lineTo(x + w / 2, y + h - 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawFightTorso(ctx: C2D): void {
   const { x, y, w, h } = FIGHT.torso;
   // main shirt body
@@ -642,6 +659,7 @@ type FightPart =
   | "mouth"
   | "torso"
   | "collar"
+  | "detalheRoupa"
   | "emblem"
   | "armL"
   | "armR"
@@ -683,6 +701,9 @@ function drawFightPart(ctx: C2D, part: FightPart): void {
       break;
     case "collar":
       drawFightCollar(ctx);
+      break;
+    case "detalheRoupa":
+      drawFightDetalheRoupa(ctx);
       break;
     case "emblem":
       drawFightEmblem(ctx);
@@ -761,6 +782,7 @@ const FIGHT_PART_RASTER: Record<FightPart, string> = {
   mouth: FIGHT_RASTER.mouth,
   torso: FIGHT_RASTER.torso,
   collar: FIGHT_RASTER.collar,
+  detalheRoupa: FIGHT_RASTER.detalheRoupa,
   emblem: FIGHT_RASTER.emblem,
   armL: FIGHT_RASTER.armL,
   armR: FIGHT_RASTER.armR,
