@@ -1,23 +1,39 @@
 # Atalhos de teclado
 
-Lista completa de atalhos do Creative Flow 2D. Os atalhos funcionam quando o editor está em foco (clique na tela antes de usá-los).
+Lista completa de atalhos do Creative Flow 2D. Todos são **configuráveis**: abra **Atalhos** no topo
+da tela (`Keyboard`), clique em **Alterar** e pressione a combinação desejada. Se a tecla já estiver
+em uso, as duas ações trocam de atalho — nunca ficam duas ferramentas disputando a mesma tecla.
 
-> Alguns atalhos são padrão do navegador (ex.: `Ctrl+S` salvar pode disparar o diálogo de "salvar página" em alguns navegadores); preferimos os comandos internos do editor quando disponíveis.
+Os atalhos ficam salvos no `localStorage` do navegador (chave `cflow_shortcuts`) e valem só para
+aquele navegador. **Restaurar padrão** devolve a tabela original.
+
+> Os atalhos funcionam com o editor em foco e não disparam enquanto você digita em um campo de texto.
 
 ---
 
-## Ferramentas
+## Ferramentas (padrão)
 
 | Atalho | Ação |
 |--------|------|
+| `S` | Seleção retangular |
 | `B` | Pincel |
-| `L` | Lápis |
+| `L` | Lápis pixel-perfect |
 | `E` | Borracha |
-| `S` | Seleção |
+| `C` | Círculo / elipse |
+| `R` | Retângulo |
+| — | Linha reta (sem atalho por padrão) |
+| `G` | Balde de tinta |
+| `I` | Conta-gotas |
+| `M` | Varinha mágica |
 | `K` | Ossos |
-| `J` | Pivô |
-| `H` | Mover tela (pan) |
-| `F` | Ajustar à tela (zoom fit) |
+| `J` | Pivô da parte |
+| `H` | Mover a tela (pan) |
+
+A ferramenta ativa aparece na barra flutuante do canvas junto da tecla atual. A tecla também é
+mostrada no canto de cada botão da barra de ferramentas.
+
+> **Exemplo de redefinição:** quer mover a tela com `M`? Abra **Atalhos**, clique em *Alterar* em
+> "Mover a tela" e pressione `M`. A varinha mágica passa a usar `H` automaticamente.
 
 ---
 
@@ -26,9 +42,21 @@ Lista completa de atalhos do Creative Flow 2D. Os atalhos funcionam quando o edi
 | Atalho | Ação |
 |--------|------|
 | `Espaço` | Reproduzir / pausar a animação |
-| `←` | Quadro anterior |
-| `→` | Próximo quadro |
-| `1` … `6` | Selecionar a etapa do fluxo (Arte, Camadas, Partes, Esqueleto, Animação, Exportar) |
+| `←` / `→` | Quadro anterior / próximo |
+| `Home` / `End` | Primeiro / último quadro |
+| `1` … `6` | Ir para a etapa do fluxo (Arte, Camadas, Partes, Esqueleto, Animação, Exportar) |
+| `F` | Ajustar o documento à tela (zoom fit) |
+
+Setas, `Home`/`End` e `1`–`6` são fixos (não aparecem na tela de atalhos).
+
+---
+
+## Arquivo
+
+| Atalho | Ação |
+|--------|------|
+| `Ctrl + S` | Salvar o projeto no computador |
+| `Ctrl + Shift + S` | **Salvar como** (nome + formato `.cflow.json` / `.cflow.zip`) |
 
 ---
 
@@ -41,35 +69,26 @@ Lista completa de atalhos do Creative Flow 2D. Os atalhos funcionam quando o edi
 
 ---
 
-## Arquivo
-
-| Atalho | Ação |
-|--------|------|
-| `Ctrl + N` | Novo documento |
-| `Ctrl + O` | Abrir projeto (.cflow.json) |
-| `Ctrl + S` | Salvar projeto no computador |
-
----
-
 ## Interface
 
 | Atalho | Ação |
 |--------|------|
-| `Esc` | Fechar diálogos / cancelar ação em andamento |
-| `F1` | Abrir guia rápido (diálogo "Ajuda") |
+| `Esc` | Fechar diálogos / cancelar a captura de um atalho |
 
 ---
 
 ## Observações importantes
 
-- **Um osso por camada:** no MVP, cada camada pode estar vinculada a apenas um osso.
-- **Interpolação linear:** entre duas chaves, o movimento é em velocidade constante (sem editor de curvas de easing).
-- **Sem skinning, IK ou deformação:** transformações são rígidas (os ossos movem a camada inteira, não deformam o desenho).
-- **Fundo transparente:** o documento nunca tem fundo sólido; todas as exportações usam transparência.
-- **Projeto local:** os arquivos `.cflow.json` / `.cflow.zip` ficam no seu computador; não há nuvem nem sincronização automática.
+- **Um osso por camada:** cada camada pode estar vinculada a apenas um osso.
+- **Interpolação linear** entre chaves (sem editor de curvas de easing).
+- **Sem skinning, IK ou deformação:** as transformações são rígidas.
+- **Fundo transparente:** o documento nunca tem fundo sólido.
+- **Projeto local:** os arquivos `.cflow.json` / `.cflow.zip` ficam no seu computador; o
+  autossave usa o `localStorage` do navegador.
 
 ---
 
 ## Próximos passos
 
-Imprima ou marque esta página para consulta rápida. Para detalhes de cada etapa, leia [Fluxo completo](./fluxo-completo.md), [Esqueleto](./esqueleto.md) e [Animação](./animacao.md). Para formatos de arquivo, veja [Formatos](./formatos.md).
+Para detalhes de cada etapa, leia [Fluxo completo](./fluxo-completo.md), [Esqueleto](./esqueleto.md)
+e [Animação](./animacao.md). Para formatos de arquivo, veja [Formatos](./formatos.md).

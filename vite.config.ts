@@ -66,6 +66,12 @@ export default defineConfig({
       "@": path.resolve(__dirname, "src"),
     },
   },
+  // O servidor de desenvolvimento é acessado por um host de preview (proxy
+  // *.e2b.app), além de localhost. Sem esta lista o Vite responde 403.
+  server: {
+    host: true,
+    allowedHosts: [".e2b.app", "localhost", "127.0.0.1"],
+  },
   // Arquivos .js e .css separados (sem vite-plugin-singlefile), permitindo
   // cache granular do navegador em conexões lentas.
   build: {

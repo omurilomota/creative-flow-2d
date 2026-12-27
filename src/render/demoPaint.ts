@@ -193,275 +193,6 @@ function drawLeg(ctx: C2D, cfg: { origin: { x: number; y: number }; end: { x: nu
   const dy = cfg.end.y - cfg.origin.y;
   ellipse(ctx, cfg.end.x + dx * 0.06, cfg.end.y + dy * 0.02 + 5, 21, 12, SHOE);
 }
-
-/* ------------------------------------------------------------------ fight */
-
-function drawFightHead(ctx: C2D): void {
-  const { cx, cy, rx, ry, neck } = FIGHT.head;
-  // neck stub (painted in the head part so it covers the torso collar)
-  roundRect(ctx, neck.x - 9, neck.y, 18, 24, 9, SKIN_DARK);
-  // face
-  ellipse(ctx, cx, cy, rx, ry, SKIN);
-  // hair + headband
-  ellipse(ctx, cx, cy - ry - 4, rx + 4, 18, HAIR);
-  ctx.save();
-  ctx.translate(cx, cy - ry + 8);
-  ctx.rotate(-0.04);
-  ellipse(ctx, 0, 0, rx + 6, 13, HAIR);
-  ctx.restore();
-  // eyes looking right
-  ellipse(ctx, cx + 6, cy - 4, 5, 7, INK, false);
-  ellipse(ctx, cx + 20, cy - 4, 5, 7, INK, false);
-  // brows
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = INK;
-  ctx.beginPath();
-  ctx.moveTo(cx + 2, cy - 16);
-  ctx.lineTo(cx + 11, cy - 19);
-  ctx.moveTo(cx + 21, cy - 19);
-  ctx.lineTo(cx + 30, cy - 16);
-  ctx.stroke();
-  ctx.restore();
-  // mouth (determined)
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = INK;
-  ctx.beginPath();
-  ctx.arc(cx + 12, cy + 10, 10, 0.28 * Math.PI, 0.72 * Math.PI);
-  ctx.stroke();
-  ctx.restore();
-}
-
-function drawFightTorso(ctx: C2D): void {
-  const { x, y, w, h } = FIGHT.torso;
-  roundRect(ctx, x, y, w, h, 26, OUTFIT);
-  // belt
-  ctx.save();
-  roundRectPath(ctx, x, y, w, h, 26);
-  ctx.clip();
-  ctx.fillStyle = BELT;
-  ctx.fillRect(x, y + h - 20, w, 20);
-  ctx.fillStyle = BELT_BUCKLE;
-  ctx.fillRect(x + w / 2 - 6, y + h - 16, 12, 12);
-  ctx.restore();
-  roundRectPath(ctx, x, y, w, h, 26);
-  ctx.lineWidth = 3.5;
-  ctx.strokeStyle = INK;
-  ctx.stroke();
-  // chest stripe
-  roundRect(ctx, x + 18, y + 26, 40, 56, 14, OUTFIT_DARK);
-  ctx.beginPath();
-  ctx.moveTo(x + 38, y + 42);
-  ctx.lineTo(x + 38, y + 70);
-  ctx.lineTo(x + 54, y + 56);
-  ctx.closePath();
-  ctx.fillStyle = BELT;
-  ctx.fill();
-}
-
-function drawFightArm(ctx: C2D, cfg: { origin: { x: number; y: number }; end: { x: number; y: number }; width: number }): void {
-  pill(ctx, cfg.origin, cfg.end, cfg.width, OUTFIT);
-  // elbow band
-  ellipse(ctx, cfg.end.x, cfg.end.y, cfg.width * 0.95, cfg.width * 0.95, OUTFIT_DARK);
-}
-
-function drawFightGlove(
-  ctx: C2D,
-  cfg: { origin: { x: number; y: number }; end: { x: number; y: number }; width: number },
-  side: "L" | "R",
-): void {
-  pill(ctx, cfg.origin, cfg.end, cfg.width, GLOVE);
-  const dx = cfg.end.x - cfg.origin.x;
-  const dy = cfg.end.y - cfg.origin.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const ux = dx / len;
-  const uy = dy / len;
-  const hx = cfg.end.x + ux * 12;
-  const hy = cfg.end.y + uy * 12;
-  // mitten
-  ellipse(ctx, hx, hy, 17, 15, GLOVE);
-  // thumb (inwards for the right glove, outwards for the left)
-  const t = side === "R" ? -1 : 1;
-  ellipse(ctx, hx - uy * 7 * t, hy + ux * 7 * t, 10, 9, GLOVE);
-  // knuckles
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = GLOVE_DARK;
-  ctx.beginPath();
-  const k1x = hx + ux * 4 - uy * 6;
-  const k1y = hy + uy * 4 + ux * 6;
-  ctx.moveTo(k1x, k1y);
-  ctx.lineTo(k1x + ux * 8, k1y + uy * 8);
-  const k2x = hx + ux * 4 + uy * 2;
-  const k2y = hy + uy * 4 - ux * 2;
-  ctx.moveTo(k2x, k2y);
-  ctx.lineTo(k2x + ux * 7, k2y + uy * 7);
-  ctx.stroke();
-  ctx.restore();
-}
-
-function drawFightLeg(ctx: C2D, cfg: { origin: { x: number; y: number }; end: { x: number; y: number }; width: number }): void {
-  pill(ctx, cfg.origin, cfg.end, cfg.width, OUTFIT);
-}
-
-function drawFightShoe(ctx: C2D, cfg: { origin: { x: number; y: number }; end: { x: number; y: number }; width: number }): void {
-  pill(ctx, cfg.origin, cfg.end, cfg.width, SHIN);
-  const dx = cfg.end.x - cfg.origin.x;
-  const dy = cfg.end.y - cfg.origin.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const ux = dx / len;
-  const uy = dy / len;
-  const toeX = cfg.end.x + ux * 16;
-  const toeY = cfg.end.y + uy * 10;
-  // sole
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.lineWidth = cfg.width + 2;
-  ctx.strokeStyle = SOLE;
-  ctx.beginPath();
-  ctx.moveTo(cfg.origin.x, cfg.origin.y);
-  ctx.lineTo(toeX, toeY);
-  ctx.stroke();
-  ctx.restore();
-  // toe cap
-  ellipse(ctx, toeX, toeY, 10, 8, SOLE);
-}
-
-type PartKey = "head" | "torso" | "armL" | "armR" | "legL" | "legR";
-
-type FightPart =
-  | "head"
-  | "torso"
-  | "armL"
-  | "armR"
-  | "gloveL"
-  | "gloveR"
-  | "legL"
-  | "legR"
-  | "shoeL"
-  | "shoeR";
-
-function drawFightPart(ctx: C2D, part: FightPart): void {
-  switch (part) {
-    case "head":
-      drawFightHead(ctx);
-      break;
-    case "torso":
-      drawFightTorso(ctx);
-      break;
-    case "armL":
-      drawFightArm(ctx, FIGHT.armL);
-      break;
-    case "armR":
-      drawFightArm(ctx, FIGHT.armR);
-      break;
-    case "gloveL":
-      drawFightGlove(ctx, FIGHT.gloveL, "L");
-      break;
-    case "gloveR":
-      drawFightGlove(ctx, FIGHT.gloveR, "R");
-      break;
-    case "legL":
-      drawFightLeg(ctx, FIGHT.legL);
-      break;
-    case "legR":
-      drawFightLeg(ctx, FIGHT.legR);
-      break;
-    case "shoeL":
-      drawFightShoe(ctx, FIGHT.shoeL);
-      break;
-    case "shoeR":
-      drawFightShoe(ctx, FIGHT.shoeR);
-      break;
-  }
-}
-
-function drawPart(ctx: C2D, part: PartKey): void {
-  switch (part) {
-    case "head":
-      drawHead(ctx);
-      break;
-    case "torso":
-      drawTorso(ctx);
-      break;
-    case "armL":
-      drawArm(ctx, DEMO.armL);
-      break;
-    case "armR":
-      drawArm(ctx, DEMO.armR);
-      break;
-    case "legL":
-      drawLeg(ctx, DEMO.legL);
-      break;
-    case "legR":
-      drawLeg(ctx, DEMO.legR);
-      break;
-  }
-}
-
-const PART_RASTER: Record<PartKey, string> = {
-  head: DEMO_RASTER.head,
-  torso: DEMO_RASTER.torso,
-  armL: DEMO_RASTER.armL,
-  armR: DEMO_RASTER.armR,
-  legL: DEMO_RASTER.legL,
-  legR: DEMO_RASTER.legR,
-};
-
-const FIGHT_PART_RASTER: Record<FightPart, string> = {
-  head: FIGHT_RASTER.head,
-  torso: FIGHT_RASTER.torso,
-  armL: FIGHT_RASTER.armL,
-  armR: FIGHT_RASTER.armR,
-  gloveL: FIGHT_RASTER.gloveL,
-  gloveR: FIGHT_RASTER.gloveR,
-  legL: FIGHT_RASTER.legL,
-  legR: FIGHT_RASTER.legR,
-  shoeL: FIGHT_RASTER.shoeL,
-  shoeR: FIGHT_RASTER.shoeR,
-};
-
-export function paintDemoRasters(doc: Doc, rasters: RasterMap): void {
-  const wanted = new Set<string>();
-  for (const layer of doc.layers) {
-    if (layer.image) wanted.add(layer.image);
-    for (const id of Object.values(layer.cels)) if (id) wanted.add(id);
-  }
-  const scaleX = doc.width / 640;
-  const scaleY = doc.height / 640;
-  const make = (id: string, draw: (ctx: C2D) => void): void => {
-    if (!wanted.has(id)) return;
-    const canvas = createCanvas(doc.width, doc.height);
-    const ctx = ctx2d(canvas);
-    ctx.save();
-    ctx.scale(scaleX, scaleY);
-    draw(ctx);
-    ctx.restore();
-    rasters.set(id, canvas);
-  };
-
-  (Object.keys(PART_RASTER) as PartKey[]).forEach((part) => {
-    make(PART_RASTER[part], (ctx) => drawPart(ctx, part));
-  });
-
-  make(DEMO_RASTER.sheet, (ctx) => {
-    (Object.keys(PART_RASTER) as PartKey[]).forEach((part) => {
-      const off = DEMO_SHEET_OFFSET[part] ?? { x: 0, y: 0 };
-      ctx.save();
-      ctx.translate(off.x, off.y);
-      drawPart(ctx, part);
-      ctx.restore();
-    });
-  });
-
-  (Object.keys(FIGHT_PART_RASTER) as FightPart[]).forEach((part) => {
-    make(FIGHT_PART_RASTER[part], (ctx) => drawFightPart(ctx, part));
-  });
-}
 /* ------------------------------------------------------------------ fight */
 
 function strokeSeg(ctx: C2D, x1: number, y1: number, x2: number, y2: number, width: number, color: string): void {
@@ -477,10 +208,10 @@ function strokeSeg(ctx: C2D, x1: number, y1: number, x2: number, y2: number, wid
 }
 
 function drawFightHead(ctx: C2D): void {
-  const { cx, cy, rx, ry, neck } = FIGHT.head;
+  const { cx, cy, rx, ry } = FIGHT.head;
   const { x: nx, y: ny, w: nw, h: nh } = FIGHT.neck;
   // neck stub (painted in the head part so it covers the torso collar)
-  roundRect(ctx, nx, ny, nw, nh, 9, SKIN_DARK);
+  roundRect(ctx, nx, ny, nw, nh, 7, SKIN_DARK, false);
   // subtle shadow under the jaw
   ctx.save();
   ctx.lineCap = "round";
@@ -492,55 +223,71 @@ function drawFightHead(ctx: C2D): void {
   ctx.restore();
   // face
   ellipse(ctx, cx, cy, rx, ry, SKIN);
-  // tiny nose (fighter looks right)
-  ellipse(ctx, FIGHT.nose.cx, FIGHT.nose.cy, 3.4, 4.4, SKIN, true, 2);
+  // nariz de botão (sombra + narina), sem contorno fechado
+  ellipse(ctx, FIGHT.nose.cx, FIGHT.nose.cy, 2.9, 3.5, SKIN_DEEP, false);
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = "#b9794f";
+  ctx.beginPath();
+  ctx.moveTo(FIGHT.nose.cx - 1.6, FIGHT.nose.cy + 2.2);
+  ctx.lineTo(FIGHT.nose.cx + 1.4, FIGHT.nose.cy + 2.4);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawFightHair(ctx: C2D): void {
   const { cx, cy, rx, ry, quiff } = FIGHT.hair;
   const left = cx - rx;
   const right = cx + rx;
-  const top = cy - ry - 4;
-  const fringe = cy + ry - 6;
-  // main mass: sweeps up and right into a quiff
+  const top = cy - ry;
+  const bottom = cy + ry;
+  const tipX = right + quiff.x;
+
+  // massa principal: sobe pela esquerda, corre pelo topo e desce à direita
   ctx.beginPath();
-  ctx.moveTo(left - 2, fringe - 8);
-  ctx.quadraticCurveTo(left - 8, top + 10, cx - 10, top);
-  ctx.quadraticCurveTo(cx + 16, top - 8, right + 6, top + 8);
-  ctx.quadraticCurveTo(right + 10, top + 16, right + 8, fringe - 6);
-  ctx.quadraticCurveTo(cx + 24, fringe + 2, cx + 10, fringe - 2);
-  ctx.quadraticCurveTo(cx - 4, fringe + 3, cx - 16, fringe - 2);
-  ctx.quadraticCurveTo(left + 6, fringe + 1, left - 2, fringe - 8);
+  ctx.moveTo(left + 3, bottom);
+  ctx.quadraticCurveTo(left - 1, top + 4, cx - 22, top - 2);
+  ctx.quadraticCurveTo(cx - 4, top - 10, cx + 10, top - 6);
+  ctx.quadraticCurveTo(right - 4, top - 2, right + 1, top + 3);
+  // topete: ponta solta apontando para a direita
+  ctx.lineTo(tipX, top - 2);
+  ctx.quadraticCurveTo(right - 2, top + 8, right - 2, bottom - 6);
+  // franja (linha de baixo, levemente curva)
+  ctx.quadraticCurveTo(right - 16, bottom - 1, cx + 6, bottom - 2);
+  ctx.quadraticCurveTo(cx - 16, bottom - 3, left + 3, bottom);
   ctx.closePath();
   ctx.fillStyle = HAIR;
   ctx.fill();
-  ctx.lineWidth = 3.5;
+  ctx.lineWidth = 3.2;
   ctx.strokeStyle = INK;
   ctx.stroke();
-  // quiff flick (separate tip pointing right)
+
+  // segunda camada do topete: dá o "flick" separado em cima
   ctx.beginPath();
-  ctx.moveTo(cx + 12, top + 2);
-  ctx.quadraticCurveTo(cx + quiff.x - 6, top - 6, right + 22, top + 6);
-  ctx.quadraticCurveTo(cx + 18, top + 10, cx + 14, top + 14);
+  ctx.moveTo(cx - 2, top - 4);
+  ctx.quadraticCurveTo(cx + quiff.x + 4, top - 12, tipX - 2, top - 4);
+  ctx.quadraticCurveTo(cx + 14, top - 1, cx + 6, top + 1);
   ctx.closePath();
   ctx.fillStyle = HAIR;
   ctx.fill();
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2.6;
   ctx.strokeStyle = INK;
   ctx.stroke();
-  // highlights (slicked-back shine)
+
+  // brilhos do cabelo (riscos disciplinados, sem poluir)
   ctx.save();
   ctx.lineCap = "round";
   ctx.strokeStyle = HAIR_HI;
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(cx - 24, cy - 2);
-  ctx.quadraticCurveTo(cx - 6, top - 4, cx + 18, top + 2);
+  ctx.moveTo(left + 12, bottom - 7);
+  ctx.quadraticCurveTo(cx - 12, top + 1, cx + 12, top + 2);
   ctx.stroke();
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.moveTo(cx - 20, cy + 4);
-  ctx.quadraticCurveTo(cx - 8, cy - 2, cx + 10, cy + 1);
+  ctx.moveTo(left + 18, bottom - 2);
+  ctx.quadraticCurveTo(cx - 8, top + 8, cx + 16, top + 8);
   ctx.stroke();
   ctx.restore();
 }
@@ -548,57 +295,60 @@ function drawFightHair(ctx: C2D): void {
 function drawFightEar(ctx: C2D, side: "L" | "R"): void {
   const ear = side === "L" ? FIGHT.earL : FIGHT.earR;
   ellipse(ctx, ear.cx, ear.cy, ear.rx, ear.ry, SKIN);
-  // inner ear crease
+  // dobra interna: arco curto virado para o rosto (espelhado por lado)
   ctx.save();
   ctx.lineCap = "round";
-  ctx.lineWidth = 2.2;
+  ctx.lineWidth = 2.1;
   ctx.strokeStyle = SKIN_DEEP;
   ctx.beginPath();
-  ctx.arc(ear.cx, ear.cy, ear.rx - 2.5, -0.9 * Math.PI, 0.9 * Math.PI, side === "L");
+  if (side === "L") ctx.arc(ear.cx + 1, ear.cy, ear.rx - 4.4, Math.PI * 0.62, Math.PI * 1.42);
+  else ctx.arc(ear.cx - 1, ear.cy, ear.rx - 4.4, Math.PI * 1.58, Math.PI * 0.38);
   ctx.stroke();
   ctx.restore();
 }
 
 function drawFightBrow(ctx: C2D, side: "L" | "R"): void {
   const brow = side === "L" ? FIGHT.browL : FIGHT.browR;
-  // heavy, angled-down-in-the-middle knuckle
-  strokeSeg(ctx, brow.x1, brow.y1, brow.x2, brow.y2, 5.5, BROW);
-  strokeSeg(ctx, brow.x1 + 1.5, brow.y1 - 1.2, brow.x2 - 1.5, brow.y2 - 1.2, 2.2, "#4a3320");
+  // sobrancelha grossa, inclinada para baixo no centro (cenho franzido)
+  strokeSeg(ctx, brow.x1, brow.y1, brow.x2, brow.y2, 4.4, BROW);
+  strokeSeg(ctx, brow.x1 + 1.5, brow.y1 - 1, brow.x2 - 1.5, brow.y2 - 1, 1.8, "#4a3320");
 }
 
 function drawFightEye(ctx: C2D, side: "L" | "R"): void {
   const eye = side === "L" ? FIGHT.eyeL : FIGHT.eyeR;
-  // white
-  ellipse(ctx, eye.cx, eye.cy, 6.5, 7, "#ffffff", true, 2.4);
-  // iris (looking right)
-  ellipse(ctx, eye.cx + 1.6, eye.cy + 0.4, 3.6, 4.2, IRIS, false);
-  // pupil
-  ellipse(ctx, eye.cx + 1.6, eye.cy + 0.4, 1.9, 2.3, INK, false);
-  // glint
-  ellipse(ctx, eye.cx + 0.4, eye.cy - 1.8, 1.0, 1.2, "#ffffff", false);
+  // white (pequeno, para o rosto não virar óculos)
+  ellipse(ctx, eye.cx, eye.cy, 5.4, 6.2, "#ffffff", true, 2.2);
+  // iris (olhando para a direita)
+  ellipse(ctx, eye.cx + 1.3, eye.cy + 0.3, 2.7, 3.2, IRIS, false);
+  // pupila
+  ellipse(ctx, eye.cx + 1.3, eye.cy + 0.3, 1.3, 1.7, INK, false);
+  // brilho
+  ellipse(ctx, eye.cx + 0.2, eye.cy - 1.6, 0.9, 1.1, "#ffffff", false);
+  // pálpebra superior (dá o olhar "decidido")
+  strokeSeg(ctx, eye.cx - 4.2, eye.cy - 4.6, eye.cx + 4.2, eye.cy - 5.2, 1.6, INK);
 }
 
 function drawFightMouth(ctx: C2D): void {
   const { x1, y1, x2, y2 } = FIGHT.mouth;
   const midX = (x1 + x2) / 2;
-  // determined frown (slight downward bow)
+  // boca séria: reta no meio e levemente caída nas pontas
   ctx.save();
   ctx.lineCap = "round";
-  ctx.lineWidth = 3.4;
+  ctx.lineWidth = 3;
   ctx.strokeStyle = INK;
   ctx.beginPath();
   ctx.moveTo(x1, y1);
-  ctx.quadraticCurveTo(midX, y1 + 4.5, x2, y2);
+  ctx.quadraticCurveTo(midX, y1 - 1.6, x2, y2);
   ctx.stroke();
   ctx.restore();
-  // lower chin shadow
+  // lábio inferior (sombra curta logo abaixo da boca)
   ctx.save();
   ctx.lineCap = "round";
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1.8;
   ctx.strokeStyle = SKIN_DEEP;
   ctx.beginPath();
-  ctx.moveTo(x1 + 3, y1 + 6);
-  ctx.quadraticCurveTo(midX, y1 + 9, x2 - 3, y2 + 6);
+  ctx.moveTo(x1 + 4, y1 + 4);
+  ctx.quadraticCurveTo(midX, y1 + 6.4, x2 - 4, y2 + 4);
   ctx.stroke();
   ctx.restore();
 }
@@ -717,7 +467,7 @@ function drawFightArm(ctx: C2D, cfg: { origin: { x: number; y: number }; end: { 
   // elbow band
   ellipse(ctx, cfg.end.x, cfg.end.y, cfg.width * 0.92, cfg.width * 0.68, OUTFIT_DARK);
   // shoulder pad (ombreira)
-  ellipse(ctx, cfg.origin.x - ux * 2, cfg.origin.y - uy * 2, cfg.width * 0.82 + 5, cfg.width * 0.72 + 3, OUTFIT_DARK);
+  ellipse(ctx, cfg.origin.x - ux * 2, cfg.origin.y - uy * 2, cfg.width * 0.66 + 3, cfg.width * 0.58 + 2, OUTFIT_DARK);
   ctx.save();
   ctx.lineCap = "round";
   ctx.lineWidth = 2.5;
@@ -767,15 +517,22 @@ function drawFightGlove(
   // thumb (inwards for the right glove, outwards for the left)
   const t = side === "R" ? -1 : 1;
   ellipse(ctx, hx - py * 7 * t, hy + px * 7 * t, 10, 9, GLOVE);
-  // knuckle bumps
+  // vincos dos nós dos dedos (linhas escuras, sem manchas claras)
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = GLOVE_DARK;
   for (let i = -1; i <= 1; i++) {
-    ellipse(
-      ctx,
-      hx + ux * 9 + px * i * 6,
-      hy + uy * 9 + py * i * 6,
-      4.4, 4.4, GLOVE_LIGHT, false,
-    );
+    const kx = hx + ux * 8 + px * i * 5.5;
+    const ky = hy + uy * 8 + py * i * 5.5;
+    ctx.beginPath();
+    ctx.moveTo(kx, ky);
+    ctx.lineTo(kx + ux * 5, ky + uy * 5);
+    ctx.stroke();
   }
+  ctx.restore();
+  // brilho único no dorso da luva
+  ellipse(ctx, hx - ux * 2 - px * 4, hy - uy * 2 - py * 4, 3.4, 2.6, GLOVE_LIGHT, false);
   // crease line between thumb and mitten
   ctx.save();
   ctx.lineCap = "round";
@@ -875,7 +632,17 @@ type PartKey = "head" | "torso" | "armL" | "armR" | "legL" | "legR";
 
 type FightPart =
   | "head"
+  | "hair"
+  | "earL"
+  | "earR"
+  | "browL"
+  | "browR"
+  | "eyeL"
+  | "eyeR"
+  | "mouth"
   | "torso"
+  | "collar"
+  | "emblem"
   | "armL"
   | "armR"
   | "gloveL"
@@ -889,6 +656,36 @@ function drawFightPart(ctx: C2D, part: FightPart): void {
   switch (part) {
     case "head":
       drawFightHead(ctx);
+      break;
+    case "hair":
+      drawFightHair(ctx);
+      break;
+    case "earL":
+      drawFightEar(ctx, "L");
+      break;
+    case "earR":
+      drawFightEar(ctx, "R");
+      break;
+    case "browL":
+      drawFightBrow(ctx, "L");
+      break;
+    case "browR":
+      drawFightBrow(ctx, "R");
+      break;
+    case "eyeL":
+      drawFightEye(ctx, "L");
+      break;
+    case "eyeR":
+      drawFightEye(ctx, "R");
+      break;
+    case "mouth":
+      drawFightMouth(ctx);
+      break;
+    case "collar":
+      drawFightCollar(ctx);
+      break;
+    case "emblem":
+      drawFightEmblem(ctx);
       break;
     case "torso":
       drawFightTorso(ctx);
@@ -954,7 +751,17 @@ const PART_RASTER: Record<PartKey, string> = {
 
 const FIGHT_PART_RASTER: Record<FightPart, string> = {
   head: FIGHT_RASTER.head,
+  hair: FIGHT_RASTER.hair,
+  earL: FIGHT_RASTER.earL,
+  earR: FIGHT_RASTER.earR,
+  browL: FIGHT_RASTER.browL,
+  browR: FIGHT_RASTER.browR,
+  eyeL: FIGHT_RASTER.eyeL,
+  eyeR: FIGHT_RASTER.eyeR,
+  mouth: FIGHT_RASTER.mouth,
   torso: FIGHT_RASTER.torso,
+  collar: FIGHT_RASTER.collar,
+  emblem: FIGHT_RASTER.emblem,
   armL: FIGHT_RASTER.armL,
   armR: FIGHT_RASTER.armR,
   gloveL: FIGHT_RASTER.gloveL,

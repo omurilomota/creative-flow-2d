@@ -1,7 +1,24 @@
-import { useState, type ReactNode } from "react";
-import { FilePlus2, HelpCircle, X } from "lucide-react";
-import { Btn, Hint, Kbd, Label, NumField, TextField } from "./kit";
-import { newProject, setDialog, useApp } from "../store/store";
+import { useEffect, useState, type ReactNode } from "react";
+import { FileDown, FilePlus2, HelpCircle, Keyboard, Package, RotateCcw, Save, X } from "lucide-react";
+import { Btn, Hint, IconBtn, Kbd, Label, NumField, Seg, TextField } from "./kit";
+import {
+  newProject,
+  projectFileName,
+  resetShortcuts,
+  saveProjectAs,
+  setDialog,
+  setShortcut,
+  stripProjectExtension,
+  useApp,
+  type SaveFormat,
+} from "../store/store";
+import {
+  DEFAULT_SHORTCUTS,
+  SHORTCUT_DEFS,
+  describeShortcut,
+  shortcutTokenFromEvent,
+  type ShortcutAction,
+} from "../model/shortcuts";
 import { LIMITS } from "../model/types";
 import { STEP_LABEL, STEP_ORDER, STEP_TAGLINE } from "../model/flow";
 
@@ -139,6 +156,106 @@ function NewProjectDialog() {
   );
 }
 
+function SaveAsDialog() {
+  const app = useApp();
+  const [name, setName] = useState(app.doc.name);
+  const [format, setFormat] = useState<SaveFormat>("json");
+  const [busy, setBusy] = useState(false);
+  const trimmed = stripProjectExtension(name);
+  const valid = trimmed.length > 0;
+  const preview = projectFileName(name, format);
+
+  const submit = async () => {
+    if (!valid || busy) return;
+    setBusy(true);
+    const ok = await saveProjectAs(name, format);
+    setBusy(false);
+    if (ok) setDialog(null);
+  };
+
+  return (
+    <Overlay
+      title="Salvar como"
+      icon={<Save size={16} className="text-accent" />}
+      onClose={() => setDialog(null)}
+    >
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <p className="text-[12px] leading-relaxed text-muted font-mono">
+          Escolha o nome e o formato do arquivo. O documento passa a usar este nome, então o próximo{" "}
+          <Kbd>Ctrl</Kbd> <Kbd>S</Kbd> salva por cima com as mesmas opções.
+        </p>
+
+        <label className="block space-y-1">
+          <Label>Nome do arquivo</Label>
+          <TextField
+            value={name}
+            onChange={setName}
+            placeholder="meu-personagem"
+            autoFocus
+            title="Nome sem extensão — o formato escolhido adiciona .cflow.json ou .cflow.zip"
+          />
+        </label>
+
+        <div className="space-y-1.5">
+          <Label>Formato</Label>
+          <Seg<SaveFormat>
+            className="w-full"
+            value={format}
+            onChange={setFormat}
+            options={[
+              {
+                value: "json",
+                label: (
+                  <span className="inline-flex items-center justify-center gap-1.5">
+                    <FileDown size={12} /> .cflow.json
+                  </span>
+                ),
+                title: "JSON legível: documento + imagens em dataURL (arquivo maior, fácil de versionar)",
+              },
+              {
+                value: "zip",
+                label: (
+                  <span className="inline-flex items-center justify-center gap-1.5">
+                    <Package size={12} /> .cflow.zip
+                  </span>
+                ),
+                title: "Pacote compactado: doc.json + PNGs binários em rasters/ (arquivo menor)",
+              },
+            ]}
+          />
+          <div className="border-2 border-edge bg-panel2 px-2 py-1.5 text-[11px] font-mono text-muted">
+            será salvo como <b className="text-ink">{preview}</b>
+          </div>
+        </div>
+
+        <Hint>
+          <span className="font-mono">
+            {format === "zip"
+              ? "O ZIP guarda doc.json e cada raster como PNG binário — ideal para projetos grandes."
+              : "O JSON embute os rasters como dataURL — ideal para inspecionar e versionar no Git."}
+          </span>
+        </Hint>
+
+        <div className="flex justify-end gap-2 pt-1">
+          <Btn variant="ghost" onClick={() => setDialog(null)}>
+            Cancelar
+          </Btn>
+          <Btn variant="solid" type="submit" disabled={!valid || busy} title="Salvar o projeto com este nome e formato">
+            <Save size={14} />
+            {busy ? "Salvando…" : "Salvar como"}
+          </Btn>
+        </div>
+      </form>
+    </Overlay>
+  );
+}
+
 function Shortcut({ keys, label }: { keys: string[]; label: string }) {
   return (
     <div className="flex items-center justify-between gap-3 border-b border-2 border-edge2 py-1.5 last:border-b-0">
@@ -152,7 +269,130 @@ function Shortcut({ keys, label }: { keys: string[]; label: string }) {
   );
 }
 
+function ShortcutKeys({ token }: { token: string }) {
+  const parts = describeShortcut(token);
+  if (!parts) return <span className="text-[11px] font-mono text-dim">sem atalho</span>;
+  return (
+    <span className="flex flex-wrap justify-end gap-1">
+      {parts.split("+").map((k) => (
+        <Kbd key={k}>{k}</Kbd>
+      ))}
+    </span>
+  );
+}
+
+/** Editor de atalhos: clique em "Alterar" e pressione a combinação desejada. */
+function ShortcutsDialog() {
+  const app = useApp();
+  const [capturing, setCapturing] = useState<ShortcutAction | null>(null);
+
+  useEffect(() => {
+    if (!capturing) return;
+    const onKey = (e: KeyboardEvent) => {
+      // Captura antes de qualquer outro handler (inclusive o global do App).
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.key === "Escape") {
+        setCapturing(null);
+        return;
+      }
+      const token = shortcutTokenFromEvent(e);
+      if (!token) return; // só modificadores: continua esperando
+      setShortcut(capturing, token);
+      setCapturing(null);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [capturing]);
+
+  const groups = [
+    { title: "Ferramentas", defs: SHORTCUT_DEFS.filter((d) => d.group === "Ferramentas") },
+    { title: "Comandos", defs: SHORTCUT_DEFS.filter((d) => d.group === "Comandos") },
+  ];
+
+  return (
+    <Overlay
+      title="Atalhos de teclado"
+      icon={<Keyboard size={16} className="text-accent" />}
+      onClose={() => setDialog(null)}
+      wide
+    >
+      <div className="space-y-4">
+        <p className="text-[12px] leading-relaxed text-muted font-mono">
+          Clique em <b className="text-ink">Alterar</b> e pressione a combinação desejada. Se a tecla já
+          estiver em uso, as duas ações trocam de atalho. <Kbd>Esc</Kbd> cancela a captura.
+        </p>
+
+        {groups.map((g) => (
+          <div key={g.title}>
+            <Label className="mb-2">{g.title}</Label>
+            <div className="border-2 border-edge">
+              {g.defs.map((d) => {
+                const token = app.shortcuts[d.action];
+                const isCapturing = capturing === d.action;
+                return (
+                  <div
+                    key={d.action}
+                    className={`flex items-center justify-between gap-3 border-b border-2 border-edge2 px-2.5 py-1.5 last:border-b-0 ${
+                      isCapturing ? "bg-[#0d0a00]" : ""
+                    }`}
+                  >
+                    <span className="min-w-0 flex-1 truncate text-[11.5px] font-mono text-ink">{d.label}</span>
+                    <span className="min-w-[96px] shrink-0 text-right">
+                      {isCapturing ? (
+                        <span className="animate-pulse-dot text-[11px] font-mono text-accent">
+                          pressione a tecla…
+                        </span>
+                      ) : (
+                        <ShortcutKeys token={token} />
+                      )}
+                    </span>
+                    <span className="flex shrink-0 gap-1">
+                      <Btn
+                        variant={isCapturing ? "solid" : "ghost"}
+                        onClick={() => setCapturing(isCapturing ? null : d.action)}
+                        title={isCapturing ? "Cancelar a captura" : `Definir um novo atalho para ${d.label}`}
+                      >
+                        {isCapturing ? "Cancelar" : "Alterar"}
+                      </Btn>
+                      <IconBtn
+                        title={`Remover o atalho de ${d.label}`}
+                        disabled={!token || isCapturing || DEFAULT_SHORTCUTS[d.action] === token}
+                        onClick={() => setShortcut(d.action, "")}
+                      >
+                        <X size={12} />
+                      </IconBtn>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+
+        <Hint>
+          <span className="font-mono">
+            Setas, Home/End e 1–6 (etapas) são fixos. Os atalhos ficam salvos no navegador e valem só para
+            este dispositivo.
+          </span>
+        </Hint>
+
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <Btn variant="ghost" onClick={() => resetShortcuts()} title="Voltar a todos os atalhos padrão">
+            <RotateCcw size={13} />
+            Restaurar padrão
+          </Btn>
+          <Btn variant="solid" onClick={() => setDialog(null)}>
+            Fechar
+          </Btn>
+        </div>
+      </div>
+    </Overlay>
+  );
+}
+
 function HelpDialog() {
+  const app = useApp();
   return (
     <Overlay
       title="Guia rápido"
@@ -197,20 +437,24 @@ function HelpDialog() {
           <Label className="mb-2">Atalhos</Label>
           <div className="grid gap-x-8 md:grid-cols-2">
             <div>
-              <Shortcut keys={["B"]} label="Pincel" />
-              <Shortcut keys={["L"]} label="Lápis" />
-              <Shortcut keys={["E"]} label="Borracha" />
-              <Shortcut keys={["S"]} label="Seleção" />
-              <Shortcut keys={["K"]} label="Ossos" />
-              <Shortcut keys={["J"]} label="Pivô" />
-              <Shortcut keys={["H"]} label="Mover tela" />
+              {SHORTCUT_DEFS.filter((d) => d.group === "Ferramentas").map((d) => (
+                <Shortcut
+                  key={d.action}
+                  label={d.label}
+                  keys={describeShortcut(app.shortcuts[d.action]).split("+").filter(Boolean)}
+                />
+              ))}
             </div>
             <div>
-              <Shortcut keys={["F"]} label="Ajustar à tela" />
-              <Shortcut keys={["Espaço"]} label="Reproduzir / pausar" />
+              {SHORTCUT_DEFS.filter((d) => d.group === "Comandos").map((d) => (
+                <Shortcut
+                  key={d.action}
+                  label={d.label}
+                  keys={describeShortcut(app.shortcuts[d.action]).split("+").filter(Boolean)}
+                />
+              ))}
               <Shortcut keys={["←", "→"]} label="Quadro" />
-              <Shortcut keys={["Ctrl", "Z"]} label="Desfazer" />
-              <Shortcut keys={["Ctrl", "Shift", "Z"]} label="Refazer" />
+              <Shortcut keys={["Home", "End"]} label="Primeiro / último quadro" />
               <Shortcut keys={["1", "…", "6"]} label="Etapa" />
             </div>
           </div>
@@ -240,6 +484,8 @@ function HelpDialog() {
 export function Dialogs() {
   const app = useApp();
   if (app.dialog === "new") return <NewProjectDialog />;
+  if (app.dialog === "saveAs") return <SaveAsDialog />;
+  if (app.dialog === "shortcuts") return <ShortcutsDialog />;
   if (app.dialog === "help") return <HelpDialog />;
   return null;
 }

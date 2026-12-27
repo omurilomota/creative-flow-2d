@@ -67,18 +67,18 @@ export const DEMO_SHEET_OFFSET: Record<string, Vec2> = {
  */
 export const FIGHT = {
   head: { cx: 380, cy: 166, rx: 30, ry: 28, neck: { x: 380, y: 200 } as Vec2 },
-  hair: { cx: 380, cy: 140, rx: 34, ry: 13, quiff: { x: 26, y: -16 } as Vec2 },
+  hair: { cx: 379, cy: 137, rx: 33, ry: 10, quiff: { x: 16, y: -12 } as Vec2 },
   earL: { cx: 349, cy: 170, rx: 9, ry: 13 },
   earR: { cx: 411, cy: 170, rx: 9, ry: 13 },
-  browL: { x1: 379, y1: 153, x2: 394, y2: 150 },
-  browR: { x1: 399, y1: 150, x2: 414, y2: 153 },
-  eyeL: { cx: 386, cy: 164 },
-  eyeR: { cx: 401, cy: 164 },
-  mouth: { x1: 381, y1: 180, x2: 405, y2: 179 },
-  nose: { cx: 392, cy: 173 },
-  collar: { x: 352, y: 197, w: 56, h: 18 },
+  browL: { x1: 381, y1: 153, x2: 392, y2: 151 },
+  browR: { x1: 396, y1: 150, x2: 407, y2: 152 },
+  eyeL: { cx: 386, cy: 162 },
+  eyeR: { cx: 399, cy: 162 },
+  mouth: { x1: 383, y1: 183, x2: 403, y2: 182 },
+  nose: { cx: 391, cy: 173 },
+  collar: { x: 359, y: 203, w: 46, h: 13 },
   emblem: { cx: 380, cy: 254 },
-  neck: { x: 371, y: 194, w: 18, h: 28 },
+  neck: { x: 372, y: 191, w: 16, h: 14 },
   torso: {
     x: 342,
     y: 196,
@@ -97,8 +97,8 @@ export const FIGHT = {
   gloveR: { origin: { x: 432, y: 300 } as Vec2, end: { x: 454, y: 320 } as Vec2, width: 20 },
   legL: { origin: { x: 360, y: 334 } as Vec2, end: { x: 356, y: 434 } as Vec2, width: 28 },
   legR: { origin: { x: 400, y: 334 } as Vec2, end: { x: 406, y: 434 } as Vec2, width: 28 },
-  shoeL: { origin: { x: 356, y: 434 } as Vec2, end: { x: 336, y: 454 } as Vec2, width: 22 },
-  shoeR: { origin: { x: 406, y: 434 } as Vec2, end: { x: 434, y: 454 } as Vec2, width: 22 },
+  shoeL: { origin: { x: 358, y: 434 } as Vec2, end: { x: 370, y: 454 } as Vec2, width: 22 },
+  shoeR: { origin: { x: 404, y: 434 } as Vec2, end: { x: 416, y: 454 } as Vec2, width: 22 },
 } as const;
 
 /** Raster ids referenced by the fighting-game demo document. */
@@ -198,84 +198,355 @@ const LEG_R_KEYS: Tuple[] = [
 
 /* ------------------------------------------------------------------ fight */
 
-/** Idle: leve oscilação do tronco e braços (loop nos quadros 0-23). */
-const FIGHT_BODY_KEYS: Tuple[] = [
-  [0, 0, 0, 0, 1, 1],
-  [6, 0, -4, 1.5, 1, 1],
-  [12, 0, 0, 0, 1, 1],
-  [18, 0, -4, -1.5, 1, 1],
-  [23, 0, 0, 0, 1, 1],
-  [24, 0, 0, 0, 1, 1],
-  [30, 6, 0, 5, 1, 1],
-  [33, 4, 0, 2, 1, 1],
-  [35, 0, 0, 0, 1, 1],
-  [36, 0, 0, 0, 1, 1],
-  [42, 0, -2, 0, 1, 1],
-  [47, 0, 0, 0, 1, 1],
+/**
+ * 72 quadros a 12 fps (6 s) divididos em 8 clipes de ação.
+ * Cada clipe tem fronteiras em quadros inteiros; todas as ações começam e
+ * terminam na pose neutra, então dá para tocar um clipe isolado sem "pulo".
+ */
+export const FIGHT_DURATION = 72;
+
+export const FIGHT_CLIPS: AnimationClip[] = [
+  { name: "Idle", startFrame: 0, endFrame: 11, loop: true },
+  { name: "Andar", startFrame: 12, endFrame: 23, loop: true },
+  { name: "Soco direita", startFrame: 24, endFrame: 31, loop: false },
+  { name: "Soco esquerda", startFrame: 32, endFrame: 39, loop: false },
+  { name: "Chute direita", startFrame: 40, endFrame: 47, loop: false },
+  { name: "Chute esquerda", startFrame: 48, endFrame: 55, loop: false },
+  { name: "Desviar", startFrame: 56, endFrame: 63, loop: false },
+  { name: "Golpe corpo a corpo", startFrame: 64, endFrame: 71, loop: false },
 ];
+
+/** Tronco: respiração no idle, balanço ao andar e impulso em cada golpe. */
+const FIGHT_BODY_KEYS: Tuple[] = [
+  // Idle (0-11): respiração suave
+  [0, 0, 0, 0, 1, 1],
+  [3, 0, -2, 0.8, 1, 1.01],
+  [6, 0, 0, 0, 1, 1],
+  [9, 0, -2, -0.8, 1, 1.01],
+  [11, 0, 0, 0, 1, 1],
+  // Andar (12-23): sobe e desce com leve inclinação
+  [12, 0, 0, 0, 1, 1],
+  [14, 0, -3, 2, 1, 1],
+  [17, 0, 0, 0, 1, 1],
+  [20, 0, -3, -2, 1, 1],
+  [23, 0, 0, 0, 1, 1],
+  // Soco direita (24-31): avança o tronco junto com o braço
+  [24, 0, 0, 0, 1, 1],
+  [27, 5, 0, 4, 1, 1],
+  [29, 7, 0, 5, 1, 1],
+  [31, 0, 0, 0, 1, 1],
+  // Soco esquerda (32-39)
+  [32, 0, 0, 0, 1, 1],
+  [35, -5, 0, -4, 1, 1],
+  [37, -7, 0, -5, 1, 1],
+  [39, 0, 0, 0, 1, 1],
+  // Chute direita (40-47): inclina para trás para equilibrar
+  [40, 0, 0, 0, 1, 1],
+  [43, -4, 1, -5, 1, 1],
+  [44, -5, 1, -7, 1, 1],
+  [47, 0, 0, 0, 1, 1],
+  // Chute esquerda (48-55)
+  [48, 0, 0, 0, 1, 1],
+  [51, 4, 1, 5, 1, 1],
+  [52, 5, 1, 7, 1, 1],
+  [55, 0, 0, 0, 1, 1],
+  // Desviar (56-63): recua, agacha e sobe a guarda
+  [56, 0, 0, 0, 1, 1],
+  [58, -6, 5, -8, 1, 1],
+  [60, -9, 8, -12, 1, 1],
+  [63, 0, 0, 0, 1, 1],
+  // Golpe corpo a corpo (64-71): encaixa o corpo e empurra o ombro
+  [64, 0, 0, 0, 1, 1],
+  [66, 7, 1, 5, 1, 1],
+  [68, 8, 0, 6, 1, 1],
+  [71, 0, 0, 0, 1, 1],
+];
+
+/** Cabeça/pescoço: acompanha o tronco e olha para o alvo. */
 const FIGHT_HEAD_KEYS: Tuple[] = [
   [0, 0, 0, 0, 1, 1],
-  [6, 0, 0, -3, 1, 1],
-  [12, 0, 0, 0, 1, 1],
-  [18, 0, 0, 3, 1, 1],
+  [3, 0, 0, -3, 1, 1],
+  [6, 0, 0, 0, 1, 1],
+  [9, 0, 0, 3, 1, 1],
+  [11, 0, 0, 0, 1, 1],
+  [14, 0, 0, -2, 1, 1],
+  [17, 0, 0, 0, 1, 1],
+  [20, 0, 0, 2, 1, 1],
   [23, 0, 0, 0, 1, 1],
+  [27, 0, 0, -4, 1, 1],
+  [31, 0, 0, 0, 1, 1],
+  [35, 0, 0, 4, 1, 1],
+  [39, 0, 0, 0, 1, 1],
+  [43, 0, 0, 3, 1, 1],
+  [47, 0, 0, 0, 1, 1],
+  [51, 0, 0, -3, 1, 1],
+  [55, 0, 0, 0, 1, 1],
+  [58, 0, -2, -9, 1, 1],
+  [60, 0, -3, -12, 1, 1],
+  [63, 0, 0, 0, 1, 1],
+  [66, 0, 2, 5, 1, 1],
+  [68, 0, 1, 6, 1, 1],
+  [71, 0, 0, 0, 1, 1],
 ];
+
+/** Ombro esquerdo: balança ao andar, soca à esquerda e cobre a guarda. */
 const FIGHT_ARM_L_KEYS: Tuple[] = [
   [0, 0, 0, 0, 1, 1],
-  [6, 0, 0, -4, 1, 1],
-  [12, 0, 0, 0, 1, 1],
-  [18, 0, 0, 4, 1, 1],
+  [3, 0, 0, -4, 1, 1],
+  [6, 0, 0, 0, 1, 1],
+  [9, 0, 0, 4, 1, 1],
+  [11, 0, 0, 0, 1, 1],
+  [14, 0, 0, 12, 1, 1],
+  [17, 0, 0, 0, 1, 1],
+  [20, 0, 0, -12, 1, 1],
   [23, 0, 0, 0, 1, 1],
-  [36, 0, 0, 0, 1, 1],
-  [42, 0, 0, 16, 1, 1],
+  // guarda durante o soco direito
+  [24, 0, 0, 0, 1, 1],
+  [26, 0, 0, 10, 1, 1],
+  [30, 0, 0, 10, 1, 1],
+  [31, 0, 0, 0, 1, 1],
+  // SOCO ESQUERDA: estende o braço em 4 quadros e recolhe
+  [32, 0, 0, 0, 1, 1],
+  [34, 0, 0, 30, 1, 1],
+  [35, 0, 0, 62, 1, 1],
+  [36, 0, 0, 72, 1, 1],
+  [37, 0, 0, 74, 1, 1],
+  [38, 0, 0, 60, 1, 1],
+  [39, 0, 0, 0, 1, 1],
+  // guarda durante os chutes
+  [42, 0, 0, 10, 1, 1],
+  [45, 0, 0, 10, 1, 1],
   [47, 0, 0, 0, 1, 1],
+  [50, 0, 0, 10, 1, 1],
+  [53, 0, 0, 10, 1, 1],
+  [55, 0, 0, 0, 1, 1],
+  // guarda alta ao desviar
+  [58, 0, 0, 12, 1, 1],
+  [60, 0, 0, 16, 1, 1],
+  [63, 0, 0, 0, 1, 1],
+  // apoio no golpe corpo a corpo
+  [65, 0, 0, 8, 1, 1],
+  [68, 0, 0, 14, 1, 1],
+  [71, 0, 0, 0, 1, 1],
 ];
+
+/** Ombro direito: espelho do esquerdo, com o soco no clipe "Soco direita". */
 const FIGHT_ARM_R_KEYS: Tuple[] = [
   [0, 0, 0, 0, 1, 1],
+  [3, 0, 0, 4, 1, 1],
+  [6, 0, 0, 0, 1, 1],
+  [9, 0, 0, -4, 1, 1],
+  [11, 0, 0, 0, 1, 1],
+  [14, 0, 0, -12, 1, 1],
+  [17, 0, 0, 0, 1, 1],
+  [20, 0, 0, 12, 1, 1],
+  [23, 0, 0, 0, 1, 1],
+  // SOCO DIREITA: estende o braço em 4 quadros e recolhe
   [24, 0, 0, 0, 1, 1],
-  [27, 0, 0, -24, 1, 1],
-  [30, 0, 0, -62, 1, 1],
-  [33, 0, 0, -30, 1, 1],
-  [35, 0, 0, 0, 1, 1],
+  [26, 0, 0, -30, 1, 1],
+  [27, 0, 0, -62, 1, 1],
+  [28, 0, 0, -72, 1, 1],
+  [29, 0, 0, -74, 1, 1],
+  [30, 0, 0, -60, 1, 1],
+  [31, 0, 0, 0, 1, 1],
+  // guarda durante o soco esquerdo e os chutes
+  [34, 0, 0, -10, 1, 1],
+  [36, 0, 0, -10, 1, 1],
+  [39, 0, 0, 0, 1, 1],
+  [42, 0, 0, -10, 1, 1],
+  [45, 0, 0, -10, 1, 1],
+  [47, 0, 0, 0, 1, 1],
+  [50, 0, 0, -10, 1, 1],
+  [53, 0, 0, -10, 1, 1],
+  [55, 0, 0, 0, 1, 1],
+  // guarda alta ao desviar
+  [58, 0, 0, -14, 1, 1],
+  [60, 0, 0, -18, 1, 1],
+  [63, 0, 0, 0, 1, 1],
+  // gancho curto no golpe corpo a corpo
+  [65, 0, 0, -20, 1, 1],
+  [66, 0, 0, -34, 1, 1],
+  [67, 0, 0, -38, 1, 1],
+  [68, 0, 0, -30, 1, 1],
+  [71, 0, 0, 0, 1, 1],
 ];
-/** Soco: braço direito (ombro + cotovelo) se estende para a direita e retorna (quadros 24-35). */
-const FIGHT_PUNCH_KEYS: Tuple[] = [
+
+/** Cotovelo esquerdo: cobre a guarda e dobra o antebraço no soco esquerdo. */
+const FIGHT_ELBOW_L_KEYS: Tuple[] = [
+  [0, 0, 0, 0, 1, 1],
+  [11, 0, 0, 0, 1, 1],
   [24, 0, 0, 0, 1, 1],
+  [26, 0, 0, -70, 1, 1],
+  [30, 0, 0, -70, 1, 1],
+  [31, 0, 0, 0, 1, 1],
+  [32, 0, 0, 0, 1, 1],
+  [34, 0, 0, -30, 1, 1],
+  [35, 0, 0, -12, 1, 1],
+  [36, 0, 0, -4, 1, 1],
+  [37, 0, 0, -2, 1, 1],
+  [38, 0, 0, -20, 1, 1],
+  [39, 0, 0, 0, 1, 1],
+  [42, 0, 0, -70, 1, 1],
+  [45, 0, 0, -70, 1, 1],
+  [47, 0, 0, 0, 1, 1],
+  [50, 0, 0, -70, 1, 1],
+  [53, 0, 0, -70, 1, 1],
+  [55, 0, 0, 0, 1, 1],
+  [58, 0, 0, -100, 1, 1],
+  [60, 0, 0, -115, 1, 1],
+  [63, 0, 0, 0, 1, 1],
+  [65, 0, 0, -90, 1, 1],
+  [68, 0, 0, -110, 1, 1],
+  [71, 0, 0, 0, 1, 1],
+];
+
+/** Cotovelo direito: o "PUNCH" clássico — estende e volta. */
+const FIGHT_ELBOW_R_KEYS: Tuple[] = [
+  [0, 0, 0, 0, 1, 1],
+  [11, 0, 0, 0, 1, 1],
+  [24, 0, 0, 0, 1, 1],
+  [26, 0, 0, 30, 1, 1],
   [27, 0, 0, 12, 1, 1],
-  [30, 0, 0, 48, 1, 1],
-  [33, 0, 0, 22, 1, 1],
-  [35, 0, 0, 0, 1, 1],
+  [28, 0, 0, 4, 1, 1],
+  [29, 0, 0, 2, 1, 1],
+  [30, 0, 0, 20, 1, 1],
+  [31, 0, 0, 0, 1, 1],
+  [34, 0, 0, 70, 1, 1],
+  [36, 0, 0, 70, 1, 1],
+  [39, 0, 0, 0, 1, 1],
+  [42, 0, 0, 70, 1, 1],
+  [45, 0, 0, 70, 1, 1],
+  [47, 0, 0, 0, 1, 1],
+  [50, 0, 0, 70, 1, 1],
+  [53, 0, 0, 70, 1, 1],
+  [55, 0, 0, 0, 1, 1],
+  [58, 0, 0, 100, 1, 1],
+  [60, 0, 0, 115, 1, 1],
+  [63, 0, 0, 0, 1, 1],
+  [65, 0, 0, 60, 1, 1],
+  [66, 0, 0, 80, 1, 1],
+  [67, 0, 0, 88, 1, 1],
+  [68, 0, 0, 70, 1, 1],
+  [71, 0, 0, 0, 1, 1],
 ];
+
+/** Quadril esquerdo: passo do "Andar" e chute no clipe "Chute esquerda". */
 const FIGHT_HIP_L_KEYS: Tuple[] = [
   [0, 0, 0, 0, 1, 1],
-  [6, 0, 0, -2, 1, 1],
-  [12, 0, 0, 0, 1, 1],
-  [18, 0, 0, 2, 1, 1],
+  [3, 0, 0, -2, 1, 1],
+  [6, 0, 0, 0, 1, 1],
+  [9, 0, 0, 2, 1, 1],
+  [11, 0, 0, 0, 1, 1],
+  [14, 0, 0, 16, 1, 1],
+  [17, 0, 0, 0, 1, 1],
+  [20, 0, 0, -16, 1, 1],
   [23, 0, 0, 0, 1, 1],
+  // apoio no chute direito
+  [42, 0, 0, 8, 1, 1],
+  [45, 0, 0, 8, 1, 1],
+  [47, 0, 0, 0, 1, 1],
+  // CHUTE ESQUERDA: eleva (camará) em 4 quadros e estende no impacto
+  [48, 0, 0, 0, 1, 1],
+  [49, 0, 0, 14, 1, 1],
+  [50, 0, 0, 30, 1, 1],
+  [51, 0, 0, 48, 1, 1],
+  [52, 0, 0, 62, 1, 1],
+  [53, 0, 0, 52, 1, 1],
+  [54, 0, 0, 30, 1, 1],
+  [55, 0, 0, 0, 1, 1],
+  // desviar / golpe
+  [58, 0, 0, 6, 1, 1],
+  [60, 0, 0, 9, 1, 1],
+  [63, 0, 0, 0, 1, 1],
+  [65, 0, 0, 4, 1, 1],
+  [68, 0, 0, 2, 1, 1],
+  [71, 0, 0, 0, 1, 1],
 ];
+
+/** Quadril direito: passo oposto e chute no clipe "Chute direita". */
 const FIGHT_HIP_R_KEYS: Tuple[] = [
   [0, 0, 0, 0, 1, 1],
-  [6, 0, 0, 2, 1, 1],
-  [12, 0, 0, 0, 1, 1],
-  [18, 0, 0, -2, 1, 1],
+  [3, 0, 0, 2, 1, 1],
+  [6, 0, 0, 0, 1, 1],
+  [9, 0, 0, -2, 1, 1],
+  [11, 0, 0, 0, 1, 1],
+  [14, 0, 0, -16, 1, 1],
+  [17, 0, 0, 0, 1, 1],
+  [20, 0, 0, 16, 1, 1],
   [23, 0, 0, 0, 1, 1],
-  [36, 0, 0, 0, 1, 1],
-  [39, 0, 0, -30, 1, 1],
-  [42, 0, 0, -56, 1, 1],
-  [45, 0, 0, -24, 1, 1],
+  [24, 0, 0, 0, 1, 1],
+  [27, 0, 0, -4, 1, 1],
+  [31, 0, 0, 0, 1, 1],
+  [32, 0, 0, 0, 1, 1],
+  [35, 0, 0, 4, 1, 1],
+  [39, 0, 0, 0, 1, 1],
+  // CHUTE DIREITA: camará e estende no impacto
+  [40, 0, 0, 0, 1, 1],
+  [41, 0, 0, -14, 1, 1],
+  [42, 0, 0, -30, 1, 1],
+  [43, 0, 0, -48, 1, 1],
+  [44, 0, 0, -62, 1, 1],
+  [45, 0, 0, -52, 1, 1],
+  [46, 0, 0, -30, 1, 1],
   [47, 0, 0, 0, 1, 1],
+  // apoio no chute esquerdo
+  [50, 0, 0, -8, 1, 1],
+  [53, 0, 0, -8, 1, 1],
+  [55, 0, 0, 0, 1, 1],
+  // desviar / golpe
+  [58, 0, 0, -6, 1, 1],
+  [60, 0, 0, -9, 1, 1],
+  [63, 0, 0, 0, 1, 1],
+  [65, 0, 0, -4, 1, 1],
+  [68, 0, 0, -3, 1, 1],
+  [71, 0, 0, 0, 1, 1],
 ];
-/** Chute: perna direita (quadril + joelho) sobe e retorna (quadros 36-47). */
-const FIGHT_KICK_KEYS: Tuple[] = [
-  [36, 0, 0, 0, 1, 1],
-  [39, 0, 0, 18, 1, 1],
-  [42, 0, 0, 52, 1, 1],
-  [45, 0, 0, 26, 1, 1],
+
+/** Joelho esquerdo: camará do chute esquerdo e passo. */
+const FIGHT_KNEE_L_KEYS: Tuple[] = [
+  [0, 0, 0, 0, 1, 1],
+  [11, 0, 0, 0, 1, 1],
+  [14, 0, 0, -8, 1, 1],
+  [17, 0, 0, 0, 1, 1],
+  [23, 0, 0, 0, 1, 1],
+  [48, 0, 0, 0, 1, 1],
+  [50, 0, 0, -60, 1, 1],
+  [51, 0, 0, -30, 1, 1],
+  [52, 0, 0, -4, 1, 1],
+  [53, 0, 0, -22, 1, 1],
+  [55, 0, 0, 0, 1, 1],
+  [58, 0, 0, -8, 1, 1],
+  [60, 0, 0, -11, 1, 1],
+  [63, 0, 0, 0, 1, 1],
+];
+
+/** Joelho direito: camará do chute direito e passo. */
+const FIGHT_KNEE_R_KEYS: Tuple[] = [
+  [0, 0, 0, 0, 1, 1],
+  [11, 0, 0, 0, 1, 1],
+  [17, 0, 0, 0, 1, 1],
+  [20, 0, 0, -8, 1, 1],
+  [23, 0, 0, 0, 1, 1],
+  [40, 0, 0, 0, 1, 1],
+  [42, 0, 0, 60, 1, 1],
+  [43, 0, 0, 30, 1, 1],
+  [44, 0, 0, -4, 1, 1],
+  [45, 0, 0, 22, 1, 1],
   [47, 0, 0, 0, 1, 1],
+  [58, 0, 0, -8, 1, 1],
+  [60, 0, 0, -11, 1, 1],
+  [63, 0, 0, 0, 1, 1],
 ];
 
 function buildFightDoc(): Doc {
-  const doc = createDoc({ name: "Lutador — jogo de luta", width: 640, height: 640, fps: 12, duration: 48, loop: true });
+  const doc = createDoc({
+    name: "Lutador — jogo de luta",
+    width: 640,
+    height: 640,
+    fps: 12,
+    duration: FIGHT_DURATION,
+    loop: true,
+  });
 
   const legL = insertLayer(doc, newLayer("Perna esquerda", { image: FIGHT_RASTER.legL }));
   const shoeL = insertLayer(doc, newLayer("Tênis esquerdo", { image: FIGHT_RASTER.shoeL }));
@@ -351,13 +622,19 @@ function buildFightDoc(): Doc {
   keyframes(doc, bNeck.id, FIGHT_HEAD_KEYS);
   keyframes(doc, bShoulderL.id, FIGHT_ARM_L_KEYS);
   keyframes(doc, bShoulderR.id, FIGHT_ARM_R_KEYS);
-  keyframes(doc, bElbowR.id, FIGHT_PUNCH_KEYS);
+  keyframes(doc, bElbowL.id, FIGHT_ELBOW_L_KEYS);
+  keyframes(doc, bElbowR.id, FIGHT_ELBOW_R_KEYS);
   keyframes(doc, bHipL.id, FIGHT_HIP_L_KEYS);
   keyframes(doc, bHipR.id, FIGHT_HIP_R_KEYS);
-  keyframes(doc, bKneeR.id, FIGHT_KICK_KEYS);
+  keyframes(doc, bKneeL.id, FIGHT_KNEE_L_KEYS);
+  keyframes(doc, bKneeR.id, FIGHT_KNEE_R_KEYS);
+
+  // Fatia a linha do tempo em clipes de ação (idle → andar → golpes → desviar).
+  for (const clip of FIGHT_CLIPS) addClip(doc, clip);
 
   return doc;
 }
+
 
 export function buildDemoDoc(variant: DemoVariant): Doc {
   if (variant === "parts") {

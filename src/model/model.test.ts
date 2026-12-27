@@ -22,6 +22,7 @@ import type { Bone, Doc, Key, Pose } from "./types";
 import { ZERO_POSE } from "./types";
 import {
   activeRasterOf,
+  addClip,
   animatedFrames,
   applyPose,
   bindLayer,
@@ -31,8 +32,13 @@ import {
   collectRasterIds,
   createDoc,
   findBone,
+  getClip,
+  getClipAtFrame,
   getKeyAt,
   getTrack,
+  normalizeClip,
+  normalizeClips,
+  removeClip,
   insertLayer,
   layerIndex,
   markPart,
@@ -54,7 +60,7 @@ import { normalizeDoc, serializeDoc } from "./serialize";
 import { buildRenderPlan, buildLayerMatrices } from "./renderPlan";
 import { autoColumns, buildZip, computeSheetLayout, crc32, frameFileName, sanitizeBaseName } from "./exportPlan";
 import { getFlowStatus, getHint, jointForPartName } from "./flow";
-import { DEMO, DEMO_RASTER, buildDemoDoc } from "./demo";
+import { DEMO, DEMO_RASTER, FIGHT_CLIPS, FIGHT_DURATION, buildDemoDoc } from "./demo";
 
 const approx = (v: number, expected: number, eps = 1e-9) => expect(Math.abs(v - expected)).toBeLessThan(eps);
 const approxPoint = (p: { x: number; y: number }, x: number, y: number, eps = 1e-9) => {
@@ -795,17 +801,126 @@ describe("procedural demo document", () => {
     const restPlan = buildRenderPlan(doc, 0, { mode: "rest" });
     expect(restPlan.ops.every((op) => isIdentity(op.matrix))).toBe(true);
 
-    // The right elbow bone drives the punch (non-zero at impact, zero at rest).
+    // The right elbow bone drives "Soco direita" (frames 24-31).
     const elbow = doc.bones.find((b) => b.name === "Cotovelo direito")!;
     expect(poseAtFrame(doc, elbow.id, 24).rotation).toBe(0);
-    expect(poseAtFrame(doc, elbow.id, 30).rotation).not.toBe(0);
-    expect(poseAtFrame(doc, elbow.id, 35).rotation).toBe(0);
+    expect(poseAtFrame(doc, elbow.id, 29).rotation).not.toBe(0);
+    expect(poseAtFrame(doc, elbow.id, 31).rotation).toBe(0);
 
-    // The right knee bone drives the kick.
+    // The right knee bone drives "Chute direita" (frames 40-47).
     const knee = doc.bones.find((b) => b.name === "Joelho direito")!;
-    expect(poseAtFrame(doc, knee.id, 36).rotation).toBe(0);
-    expect(poseAtFrame(doc, knee.id, 42).rotation).not.toBe(0);
+    expect(poseAtFrame(doc, knee.id, 40).rotation).toBe(0);
+    expect(poseAtFrame(doc, knee.id, 44).rotation).not.toBe(0);
     expect(poseAtFrame(doc, knee.id, 47).rotation).toBe(0);
+
+    // The timeline is sliced into 8 action clips covering all 72 frames.
+    expect(doc.anim.duration).toBe(FIGHT_DURATION);
+    expect(doc.anim.clips).toHaveLength(8);
+    expect(doc.anim.clips.map((c) => c.name)).toEqual([
+      "Idle",
+      "Andar",
+      "Soco direita",
+      "Soco esquerda",
+      "Chute direita",
+      "Chute esquerda",
+      "Desviar",
+      "Golpe corpo a corpo",
+    ]);
+    expect(doc.anim.clips[0].startFrame).toBe(0);
+    expect(doc.anim.clips[doc.anim.clips.length - 1].endFrame).toBe(FIGHT_DURATION - 1);
+    for (let i = 1; i < doc.anim.clips.length; i++) {
+      expect(doc.anim.clips[i].startFrame).toBe(doc.anim.clips[i - 1].endFrame + 1);
+    }
+    expect(getClipAtFrame(doc, 0)?.name).toBe("Idle");
+    expect(getClipAtFrame(doc, 29)?.name).toBe("Soco direita");
+    expect(getClipAtFrame(doc, 68)?.name).toBe("Golpe corpo a corpo");
   });
 });
 
+describe("animation clips", () => {
+  function clipDoc(): Doc {
+    return createDoc({ name: "clipes", width: 200, height: 200, fps: 12, duration: 24 });
+  }
+
+  it("normalises raw clips, clamping frames to the duration and sorting", () => {
+    const clips = normalizeClips(
+      [
+        { name: " Depois ", startFrame: 20, endFrame: 200, loop: true },
+        { name: "", startFrame: -4, endFrame: 5 },
+        { startFrame: "x", endFrame: 3 },
+        { name: "Invertido", startFrame: 12, endFrame: 8 },
+        null,
+      ],
+      24,
+    );
+    expect(clips.map((c) => c.name)).toEqual(["Clipe", "Invertido", "Depois"]);
+    expect(clips[0].startFrame).toBe(0);
+    expect(clips[1].startFrame).toBe(8);
+    expect(clips[1].endFrame).toBe(12);
+    // Frames never pass the last frame of a 24-frame document.
+    expect(clips[2].endFrame).toBe(23);
+    expect(clips[2].loop).toBe(true);
+    // Missing/invalid list degrades to an empty clip list.
+    expect(normalizeClips(undefined, 24)).toEqual([]);
+    expect(normalizeClips("nope", 24)).toEqual([]);
+  });
+
+  it("rejects unusable clip payloads", () => {
+    expect(normalizeClip(null, 10)).toBeNull();
+    expect(normalizeClip([], 10)).toBeNull();
+    expect(normalizeClip({ name: "sem quadros" }, 10)).toBeNull();
+    expect(normalizeClip({ startFrame: NaN, endFrame: 2 }, 10)).toBeNull();
+  });
+
+  it("adds, reads and removes clips in timeline order", () => {
+    const doc = clipDoc();
+    const walk = addClip(doc, { name: "Andar", startFrame: 12, endFrame: 20, loop: true });
+    const idle = addClip(doc, { name: "Idle", startFrame: 0, endFrame: 8, loop: true });
+    expect(doc.anim.clips.map((c) => c.name)).toEqual(["Idle", "Andar"]);
+    expect(getClip(doc, 1)).toBe(walk);
+    expect(getClip(doc, 0)).toBe(idle);
+    expect(getClip(doc, 9)).toBeUndefined();
+    expect(getClipAtFrame(doc, 5)).toBe(idle);
+    expect(getClipAtFrame(doc, 14)).toBe(walk);
+    expect(getClipAtFrame(doc, 21)).toBeUndefined();
+    expect(removeClip(doc, 0)).toBe(idle);
+    expect(removeClip(doc, 5)).toBeNull();
+    expect(doc.anim.clips).toEqual([walk]);
+  });
+
+  it("keeps clips alive through serialize/load and clamps them when the duration shrinks", () => {
+    const doc = clipDoc();
+    addClip(doc, { name: "Idle", startFrame: 0, endFrame: 8, loop: true });
+    addClip(doc, { name: "Golpe", startFrame: 16, endFrame: 23, loop: false });
+
+    const loaded = normalizeDoc(JSON.parse(serializeDoc(doc)))!;
+    expect(loaded.anim.clips).toEqual(doc.anim.clips);
+
+    setAnimSettings(loaded, { duration: 12 });
+    expect(loaded.anim.clips.map((c) => [c.startFrame, c.endFrame])).toEqual([
+      [0, 8],
+      [11, 11],
+    ]);
+  });
+
+  it("loads files saved before clips existed (defaults to an empty list)", () => {
+    const raw = {
+      width: 64,
+      height: 64,
+      layers: [],
+      bones: [],
+      anim: { fps: 12, duration: 24, tracks: [] },
+    };
+    const doc = normalizeDoc(raw)!;
+    expect(doc.anim.clips).toEqual([]);
+    expect(getClipAtFrame(doc, 0)).toBeUndefined();
+  });
+
+  it("exposes the fight demo clip table as a contiguous 72-frame timeline", () => {
+    expect(FIGHT_DURATION).toBe(72);
+    expect(FIGHT_CLIPS).toHaveLength(8);
+    expect(FIGHT_CLIPS[0].startFrame).toBe(0);
+    expect(FIGHT_CLIPS[FIGHT_CLIPS.length - 1].endFrame).toBe(71);
+    expect(FIGHT_CLIPS.reduce((n, c) => n + (c.endFrame - c.startFrame + 1), 0)).toBe(72);
+  });
+});

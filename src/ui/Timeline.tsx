@@ -18,6 +18,7 @@ import {
   addHoldKey,
   firstFrame,
   getState,
+  goToClip,
   lastFrame,
   nextFrame,
   prevFrame,
@@ -31,6 +32,7 @@ import {
 import * as D from "../model/document";
 import type { Bone, Doc } from "../model/types";
 import { IconBtn } from "./kit";
+import { clipTint } from "./clipTint";
 
 const ROW_H = 22;
 
@@ -239,6 +241,9 @@ export function Timeline() {
     rows.push({ kind: "bone", bone, depth, keyFrames: (track?.keys ?? []).map((k) => k.frame) });
   }
   const poseFrames = D.animatedFrames(doc).length;
+  const clips = doc.anim.clips;
+  const activeClip = D.getClipAtFrame(doc, app.frame);
+  const activeClipIndex = activeClip ? clips.indexOf(activeClip) : -1;
 
   const scrub = (e: React.PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -280,6 +285,18 @@ export function Timeline() {
           <span className="text-dim font-mono">/ {duration - 1}</span>
           {app.playing && <span className="animate-pulse-dot ml-1 h-1.5 w-1.5 rounded-none bg-accent" />}
         </div>
+        {activeClip && (
+          <div
+            className="flex h-7 max-w-[170px] items-center gap-1.5 rounded-none border-2 border-edge bg-bg px-2 text-[11px] font-mono"
+            title={`Clipe ativo: ${activeClip.name} (quadros ${activeClip.startFrame}–${activeClip.endFrame})`}
+          >
+            <span className={cn("h-2 w-2 shrink-0 rounded-none", clipTint(activeClipIndex).dot)} />
+            <span className="truncate text-ink">{activeClip.name}</span>
+            <span className="shrink-0 text-[10px] text-dim">
+              {activeClip.loop ? "loop" : "1x"}
+            </span>
+          </div>
+        )}
         <button
           type="button"
           title="Onion skin (película): mostra o desenho do quadro anterior com 30% de opacidade, facilitando a animação quadro a quadro"
@@ -307,7 +324,12 @@ export function Timeline() {
 
       <div className="flex min-h-0 flex-1">
         <div className="flex w-[148px] shrink-0 flex-col border-r border-2 border-edge bg-bg">
-          <div className="h-[22px] shrink-0 border-b border-2 border-edge" />
+          <div className="flex h-[42px] shrink-0 flex-col border-b border-2 border-edge">
+            <div className="h-[22px] border-b border-edge2" />
+            <div className="flex h-[20px] items-center px-1.5 text-[9px] font-mono uppercase tracking-tight text-dim">
+              Clipes
+            </div>
+          </div>
           <div ref={labelsRef} className="no-scrollbar min-h-0 flex-1 overflow-y-auto">
             {rows.length === 0 ? (
               <div className="px-3 py-3 text-[11px] leading-relaxed text-dim font-mono">
@@ -362,27 +384,65 @@ export function Timeline() {
         >
           <div className="relative" style={{ width: trackW }}>
             <div
-              className="sticky top-0 z-10 h-[22px] border-b border-2 border-edge bg-bg"
+              className="sticky top-0 z-10 border-b border-2 border-edge bg-bg"
               style={{ width: trackW }}
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture(e.pointerId);
-                scrub(e);
-              }}
-              onPointerMove={(e) => {
-                if (e.buttons === 1) scrub(e);
-              }}
             >
-              {Array.from({ length: duration }, (_, f) =>
-                f % labelEvery === 0 ? (
-                  <span
-                    key={f}
-                    className="pointer-events-none absolute top-1 text-[9.5px] text-dim font-mono tabular-nums"
-                    style={{ left: f * cellW + 3 }}
-                  >
-                    {f}
+              <div
+                className="relative h-[22px] border-b border-edge2"
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  scrub(e);
+                }}
+                onPointerMove={(e) => {
+                  if (e.buttons === 1) scrub(e);
+                }}
+              >
+                {Array.from({ length: duration }, (_, f) =>
+                  f % labelEvery === 0 ? (
+                    <span
+                      key={f}
+                      className="pointer-events-none absolute top-1 text-[9.5px] text-dim font-mono tabular-nums"
+                      style={{ left: f * cellW + 3 }}
+                    >
+                      {f}
+                    </span>
+                  ) : null,
+                )}
+              </div>
+
+              {/* faixa de clipes: um bloco colorido por ação da linha do tempo */}
+              <div className="relative h-[20px] bg-[#0a0a0a]">
+                {clips.map((clip, i) => {
+                  const tint = clipTint(i);
+                  const width = (clip.endFrame - clip.startFrame + 1) * cellW;
+                  const isActive = clip === activeClip;
+                  return (
+                    <button
+                      key={`${clip.name}-${clip.startFrame}-${i}`}
+                      type="button"
+                      onClick={() => goToClip(i)}
+                      title={`${clip.name} · quadros ${clip.startFrame}–${clip.endFrame}${
+                        clip.loop ? " · loop" : ""
+                      } · clique para ir ao início`}
+                      className={cn(
+                        "absolute top-0 flex h-full items-center overflow-hidden border-r-2 border-edge px-1 text-left text-[9px] font-mono uppercase transition-colors hover:brightness-125",
+                        tint.bar,
+                        tint.text,
+                        isActive && "ring-1 ring-inset ring-accent",
+                      )}
+                      style={{ left: clip.startFrame * cellW, width }}
+                    >
+                      <span className="truncate">{clip.name}</span>
+                      {clip.loop && <span className="ml-1 shrink-0 opacity-60">↻</span>}
+                    </button>
+                  );
+                })}
+                {clips.length === 0 && (
+                  <span className="pointer-events-none absolute top-0.5 left-2 text-[9px] font-mono uppercase text-[#3a3a3a]">
+                    Sem clipes — crie um no painel de animação
                   </span>
-                ) : null,
-              )}
+                )}
+              </div>
             </div>
 
             {rows.map((r) =>

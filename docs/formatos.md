@@ -48,15 +48,28 @@ O ZIP é auto-contido: ao abri-lo em outro computador, o editor reconstrói o pr
 
 ---
 
+## Salvar
+
+O botão **Salvar** (ou `Ctrl+S`) grava o projeto como `.cflow.json` no seu computador, usando o nome
+do documento. O navegador pede o local do download; não há gravação silenciosa no disco.
+
+- O nome do arquivo é normalizado (sem acentos e espaços → `_`, minúsculas).
+- O projeto fica armazenado localmente; não há salvamento automático na nuvem.
+- Além do arquivo, o editor mantém um **autossave** no `localStorage` (chave `cflow_autosave`),
+  usado para restaurar o trabalho ao reabrir a aba.
+
 ## Salvar como
 
-O comando **Salvar** (`Ctrl+S`) grava o projeto no formato escolhido (`.cflow.json` ou `.cflow.zip`) no seu computador.
+O botão **Salvar como** (`Ctrl+Shift+S`) abre um diálogo com:
 
-- Se for a primeira vez que salva, o navegador pede o local e o nome do arquivo.
-- Salvas seguintes atualizam o mesmo arquivo.
-- O projeto fica armazenado localmente; não há salvamento automático na nuvem.
+- **Nome do arquivo** — o nome digitado também passa a ser o nome do documento (o próximo `Ctrl+S`
+  usa esse nome). Extensões digitadas (`.json`, `.cflow.json`, `.zip`, `.cflow.zip`) são removidas
+  para não duplicar.
+- **Formato** — `.cflow.json` (legível, rasters em dataURL) ou `.cflow.zip` (compactado, PNGs
+  binários). A prévia mostra exatamente o nome final do arquivo.
 
-> **Dica:** salve com frequência (`Ctrl+S`) e mantenha cópias de backup dos arquivos importantes.
+> **Dica:** use `.cflow.zip` para projetos com muita arte importada e `.cflow.json` quando quiser
+> versionar o arquivo no Git.
 
 ---
 

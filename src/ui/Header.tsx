@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ExternalLink, GraduationCap, Image, Redo2, Undo2 } from "lucide-react";
+import { ChevronDown, ExternalLink, GraduationCap, Image, Keyboard, Redo2, Save, Undo2 } from "lucide-react";
 import { Btn, IconBtn } from "./kit";
 import {
   AUTO_SAVE_KEY,
@@ -16,6 +16,7 @@ import {
   undo,
   useApp,
 } from "../store/store";
+import { describeShortcut } from "../model/shortcuts";
 
 function MenuItem({
   title,
@@ -37,6 +38,8 @@ function MenuItem({
 
 export function Header() {
   const app = useApp();
+  const saveKey = describeShortcut(app.shortcuts.save);
+  const saveAsKey = describeShortcut(app.shortcuts.saveAs);
   const [menu, setMenu] = useState<"examples" | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
@@ -56,7 +59,7 @@ export function Header() {
   }, []);
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-2 border-edge bg-bg px-3">
+    <header className="flex h-12 shrink-0 items-center gap-1.5 overflow-hidden border-b border-2 border-edge bg-bg px-3">
       <div className="mr-2 flex items-center gap-2">
         <div className="text-[13px] font-mono font-bold tracking-tight">
           CREATIVE FLOW <span className="text-accent">2D</span>
@@ -71,16 +74,30 @@ export function Header() {
       <Btn variant="ghost" onClick={() => fileRef.current?.click()} title="Abrir um projeto salvo (.cflow.json)">
         Abrir
       </Btn>
-      <Btn variant="ghost" onClick={() => void saveProject()} title="Salvar projeto no computador (Ctrl+S)">
+      <Btn
+        variant="ghost"
+        onClick={() => void saveProject()}
+        title={saveKey ? `Salvar projeto no computador (${saveKey})` : "Salvar projeto no computador"}
+      >
         Salvar
+      </Btn>
+      <Btn
+        variant="ghost"
+        onClick={() => setDialog("saveAs")}
+        title={saveAsKey ? `Salvar com outro nome/formato (${saveAsKey})` : "Salvar com outro nome/formato"}
+        aria-label="Salvar como"
+      >
+        <Save size={13} />
+        <span className="hidden xl:inline">Salvar como</span>
       </Btn>
       <Btn
         variant="ghost"
         onClick={() => importRef.current?.click()}
         title="Importar PNG/JPG como uma nova camada"
+        aria-label="Importar imagem"
       >
         <Image size={13} />
-        Importar
+        <span className="hidden lg:inline">Importar</span>
       </Btn>
       <input
         ref={fileRef}
@@ -149,13 +166,21 @@ export function Header() {
 
       <div className="mx-1 h-6 w-[2px] bg-edge2" />
 
-      <IconBtn title="Desfazer (Ctrl+Z)" onClick={() => undo()} disabled={!canUndo()}>
+      <IconBtn
+        title={`Desfazer${describeShortcut(app.shortcuts.undo) ? ` (${describeShortcut(app.shortcuts.undo)})` : ""}`}
+        onClick={() => undo()}
+        disabled={!canUndo()}
+      >
         <Undo2 size={15} />
       </IconBtn>
-      <IconBtn title="Refazer (Ctrl+Shift+Z)" onClick={() => redo()} disabled={!canRedo()}>
+      <IconBtn
+        title={`Refazer${describeShortcut(app.shortcuts.redo) ? ` (${describeShortcut(app.shortcuts.redo)})` : ""}`}
+        onClick={() => redo()}
+        disabled={!canRedo()}
+      >
         <Redo2 size={15} />
       </IconBtn>
-      <span className="text-[10px] font-mono text-dim mx-1 whitespace-nowrap">
+      <span className="mx-1 hidden whitespace-nowrap text-[10px] font-mono text-dim lg:inline">
         ↺ {app.past.length} · ↻ {app.future.length}
       </span>
       {lastAutoSave && (
@@ -169,16 +194,26 @@ export function Header() {
       )}
 
       <div className="ml-auto flex min-w-0 items-center gap-2 pl-2">
-        <div className="hidden min-w-0 flex-col items-end leading-tight md:flex" title={app.doc.name}>
+        <div className="hidden min-w-0 flex-col items-end leading-tight xl:flex" title={app.doc.name}>
           <div className="max-w-[280px] truncate text-[11px] font-mono text-ink">{app.doc.name}</div>
         </div>
         <Btn
           variant="ghost"
           onClick={() => startTutorial()}
           title="Reabrir tutorial do Artista Supremo"
+          aria-label="Reabrir tutorial"
         >
           <GraduationCap size={13} />
-          Reabrir tutorial
+          <span className="hidden lg:inline">Reabrir tutorial</span>
+        </Btn>
+        <Btn
+          variant="ghost"
+          onClick={() => setDialog("shortcuts")}
+          title="Personalizar os atalhos de teclado"
+          aria-label="Atalhos de teclado"
+        >
+          <Keyboard size={13} />
+          <span className="hidden lg:inline">Atalhos</span>
         </Btn>
         <Btn variant="outline" onClick={() => setDialog("help")} title="Guia rápido, atalhos e limitações do MVP">
           Ajuda
@@ -187,8 +222,10 @@ export function Header() {
           variant="ghost"
           onClick={() => window.open("/docs/introducao.md", "_blank", "noopener")}
           title="Abrir a documentação completa em uma nova aba"
+          aria-label="Documentação"
         >
-          Documentação <ExternalLink size={11} />
+          <span className="hidden xl:inline">Documentação</span>
+          <ExternalLink size={11} />
         </Btn>
       </div>
     </header>
