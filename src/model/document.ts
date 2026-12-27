@@ -28,6 +28,14 @@ export function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
 }
 
+/** Renomeia o documento (espaços normalizados, no máximo 80 caracteres).
+ *  Nomes vazios são ignorados para o projeto nunca ficar sem nome. */
+export function renameDoc(doc: Doc, name: string): string {
+  const clean = name.replace(/\s+/g, " ").trim().slice(0, 80);
+  if (clean) doc.name = clean;
+  return doc.name;
+}
+
 function round(v: number, decimals = 3): number {
   const p = 10 ** decimals;
   return Math.round(v * p) / p;

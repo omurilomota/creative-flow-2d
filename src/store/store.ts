@@ -14,6 +14,13 @@ import {
   type ToolId,
 } from "../model/flow";
 import type { EditMode } from "../model/renderPlan";
+import {
+  assignShortcut,
+  DEFAULT_SHORTCUTS,
+  sanitizeShortcuts,
+  type ShortcutAction,
+  type ShortcutMap,
+} from "../model/shortcuts";
 import { poseAtFrame, sampleTrack } from "../model/transform";
 import { buildDemoDoc, type DemoVariant } from "../model/demo";
 import {
@@ -110,12 +117,14 @@ export interface AppState {
   timelineOpen: boolean;
   exportCfg: ExportConfig;
   toasts: ToastItem[];
-  dialog: "new" | "help" | null;
+  dialog: "new" | "help" | "saveAs" | "shortcuts" | null;
   dismissedHints: string[];
   /** Tutorial guiado "Artista Supremo": 0 = não iniciado, 1-6 = passo ativo, 7 = concluído/pulado. */
   tutorialStep: number;
   tutorialEnabled: boolean;
   tutorialCompleted: boolean;
+  /** Atalhos de teclado configuráveis (ação → token normalizado). */
+  shortcuts: ShortcutMap;
   past: Snapshot[];
   future: Snapshot[];
   rev: number;
@@ -160,6 +169,7 @@ function baseState(): AppState {
     tutorialStep: 0,
     tutorialEnabled: false,
     tutorialCompleted: false,
+    shortcuts: { ...DEFAULT_SHORTCUTS },
     past: [],
     future: [],
     rev: 0,
@@ -188,6 +198,7 @@ async function restoreAutoSaveRasters(
 function bootstrap(): AppState {
   const st = baseState();
   initTutorial(st);
+  st.shortcuts = loadShortcuts();
   try {
     const saved = autoLoad();
     if (saved) {
@@ -476,6 +487,52 @@ export const TUTORIAL_STORAGE_KEY = "cflow_tutorial";
 
 /** Passos do tutorial: 0 = não iniciado, 1-6 = passo ativo, 7 = concluído/pulado. */
 export const TUTORIAL_MAX_STEP = 6;
+
+/* ------------------------------------------------------------ atalhos */
+
+export const SHORTCUTS_STORAGE_KEY = "cflow_shortcuts";
+
+/** Lê os atalhos salvos (completa o que faltar com o padrão). */
+export function loadShortcuts(): ShortcutMap {
+  if (typeof localStorage === "undefined") return { ...DEFAULT_SHORTCUTS };
+  try {
+    const raw = localStorage.getItem(SHORTCUTS_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_SHORTCUTS };
+    return sanitizeShortcuts(JSON.parse(raw));
+  } catch {
+    return { ...DEFAULT_SHORTCUTS };
+  }
+}
+
+function persistShortcuts(): void {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(SHORTCUTS_STORAGE_KEY, JSON.stringify(s.shortcuts));
+  } catch {
+    // sem espaço/armazenamento bloqueado: os atalhos valem só nesta sessão
+  }
+}
+
+/** Redefine o atalho de uma ação (token vazio remove). Conflitos trocam de tecla. */
+export function setShortcut(action: ShortcutAction, token: string): void {
+  const next = assignShortcut(s.shortcuts, action, token);
+  s.shortcuts = next;
+  persistShortcuts();
+  touch();
+}
+
+/** Restaura a tabela de atalhos padrão. */
+export function resetShortcuts(): void {
+  s.shortcuts = { ...DEFAULT_SHORTCUTS };
+  persistShortcuts();
+  touch();
+  toast("Atalhos restaurados ao padrão.");
+}
+
+/** Atalho (token) de uma ação no estado atual. */
+export function shortcutFor(action: ShortcutAction): string {
+  return s.shortcuts[action] ?? "";
+}
 
 /** Preferência do tutorial persistida em localStorage. */
 interface TutorialPref {
@@ -851,20 +908,98 @@ function gatherProjectRasters(): Record<RasterId, SavedRaster> {
   return out;
 }
 
+/** Formatos suportados por "Salvar como". */
+export type SaveFormat = "json" | "zip";
+
+/** Monta o ProjectFile do documento atual (documento + rasters PNG em dataURL). */
+function buildProjectFile(): ProjectFile {
+  return {
+    format: PROJECT_FORMAT,
+    formatVersion: PROJECT_FORMAT_VERSION,
+    savedAt: new Date().toISOString(),
+    doc: s.doc,
+    rasters: gatherProjectRasters(),
+  };
+}
+
+/** Baixa o projeto como JSON legível (`.cflow.json`). */
+function downloadProjectJson(filename: string): void {
+  downloadText(JSON.stringify(buildProjectFile()), filename, "application/json");
+}
+
+/** Baixa o projeto como pacote compactado (`.cflow.zip`): `doc.json` + `rasters/*.png`. */
+async function downloadProjectZip(filename: string): Promise<void> {
+  const doc = s.doc;
+  const rasters = gatherProjectRasters();
+  const bundles: Record<RasterId, { x: number; y: number; w: number; h: number; data: Uint8Array }> = {};
+  for (const [id, saved] of Object.entries(rasters)) {
+    const canvas = s.rasters.get(id);
+    if (!canvas) continue;
+    const cropped = cropCanvas(canvas, { x: saved.x, y: saved.y, w: saved.w, h: saved.h });
+    const blob = await canvasToBlob(cropped);
+    bundles[id] = { x: saved.x, y: saved.y, w: saved.w, h: saved.h, data: new Uint8Array(await blob.arrayBuffer()) };
+  }
+  const meta = Object.fromEntries(
+    Object.entries(bundles).map(([id, b]) => [id, { x: b.x, y: b.y, w: b.w, h: b.h }]),
+  );
+  const entries = [
+    { name: ZIP_DOC_NAME, data: new TextEncoder().encode(serializeDoc(doc)) },
+    { name: ZIP_RASTERS_META, data: new TextEncoder().encode(JSON.stringify(meta)) },
+    ...Object.entries(bundles).map(([id, b]) => ({ name: `${ZIP_RASTERS_DIR}/${id}.png`, data: b.data })),
+  ];
+  const zip = buildZip(entries);
+  downloadBlob(new Blob([zip], { type: "application/zip" }), filename);
+}
+
+/** Remove extensões conhecidas (.cflow.json / .json / .cflow.zip / .zip) do nome digitado. */
+export function stripProjectExtension(name: string): string {
+  return name.trim().replace(/\.(?:cflow\.)?(?:json|zip)$/i, "").trim();
+}
+
+/** Nome de arquivo final para um nome digitado + formato escolhido. */
+export function projectFileName(name: string, format: SaveFormat): string {
+  const base = sanitizeBaseName(stripProjectExtension(name) || s.doc.name);
+  return format === "zip" ? `${base}.cflow.zip` : `${base}.cflow.json`;
+}
+
 export async function saveProject(): Promise<void> {
   try {
-    const doc = s.doc;
-    const file: ProjectFile = {
-      format: PROJECT_FORMAT,
-      formatVersion: PROJECT_FORMAT_VERSION,
-      savedAt: new Date().toISOString(),
-      doc,
-      rasters: gatherProjectRasters(),
-    };
-    downloadText(JSON.stringify(file), `${sanitizeBaseName(doc.name)}.cflow.json`, "application/json");
+    downloadProjectJson(projectFileName(s.doc.name, "json"));
     toast("Projeto salvo no seu computador (.cflow.json).");
   } catch {
     toast("Não foi possível salvar o projeto.", "warn");
+  }
+}
+
+/**
+ * "Salvar como": grava o projeto com o nome e o formato escolhidos
+ * (`.cflow.json` legível ou `.cflow.zip` compactado com os PNGs).
+ * O documento passa a se chamar `filename` (sem a extensão), então o
+ * Ctrl+S seguinte já usa o novo nome. Retorna `true` quando salvou.
+ */
+export async function saveProjectAs(filename: string, format: SaveFormat = "json"): Promise<boolean> {
+  try {
+    const clean = stripProjectExtension(filename);
+    const base = sanitizeBaseName(clean || s.doc.name);
+    if (base !== sanitizeBaseName(s.doc.name)) {
+      pushHistory();
+      D.renameDoc(s.doc, clean || s.doc.name);
+      reconcile();
+      touch();
+    }
+    const finalName = format === "zip" ? `${base}.cflow.zip` : `${base}.cflow.json`;
+    if (format === "zip") await downloadProjectZip(finalName);
+    else downloadProjectJson(finalName);
+    scheduleAutoSave();
+    toast(
+      format === "zip"
+        ? `Projeto salvo como “${finalName}” (compactado).`
+        : `Projeto salvo como “${finalName}”.`,
+    );
+    return true;
+  } catch {
+    toast("Não foi possível salvar o projeto como…", "warn");
+    return false;
   }
 }
 
@@ -872,26 +1007,7 @@ export async function saveProject(): Promise<void> {
  *  `doc.json` (documento sem rasters) + `rasters/<id>.png` (PNG binário) + `rasters.json` (meta de colocação). */
 export async function saveProjectCompressed(): Promise<void> {
   try {
-    const doc = s.doc;
-    const rasters = gatherProjectRasters();
-    const bundles: Record<RasterId, { x: number; y: number; w: number; h: number; data: Uint8Array }> = {};
-    for (const [id, saved] of Object.entries(rasters)) {
-      const canvas = s.rasters.get(id);
-      if (!canvas) continue;
-      const cropped = cropCanvas(canvas, { x: saved.x, y: saved.y, w: saved.w, h: saved.h });
-      const blob = await canvasToBlob(cropped);
-      bundles[id] = { x: saved.x, y: saved.y, w: saved.w, h: saved.h, data: new Uint8Array(await blob.arrayBuffer()) };
-    }
-    const meta = Object.fromEntries(
-      Object.entries(bundles).map(([id, b]) => [id, { x: b.x, y: b.y, w: b.w, h: b.h }]),
-    );
-    const entries = [
-      { name: ZIP_DOC_NAME, data: new TextEncoder().encode(serializeDoc(doc)) },
-      { name: ZIP_RASTERS_META, data: new TextEncoder().encode(JSON.stringify(meta)) },
-      ...Object.entries(bundles).map(([id, b]) => ({ name: `${ZIP_RASTERS_DIR}/${id}.png`, data: b.data })),
-    ];
-    const zip = buildZip(entries);
-    downloadBlob(new Blob([zip], { type: "application/zip" }), `${sanitizeBaseName(doc.name)}.cflow.zip`);
+    await downloadProjectZip(projectFileName(s.doc.name, "zip"));
     toast("Projeto salvo compactado (.cflow.zip).");
   } catch {
     toast("Não foi possível salvar o projeto compactado.", "warn");
@@ -901,15 +1017,11 @@ export async function saveProjectCompressed(): Promise<void> {
 /** Salva o documento atual como template `.cflow.json` (nome com sugestão de template). */
 export async function saveAsTemplate(): Promise<void> {
   try {
-    const doc = s.doc;
-    const file: ProjectFile = {
-      format: PROJECT_FORMAT,
-      formatVersion: PROJECT_FORMAT_VERSION,
-      savedAt: new Date().toISOString(),
-      doc,
-      rasters: gatherProjectRasters(),
-    };
-    downloadText(JSON.stringify(file), `template_${sanitizeBaseName(doc.name)}.cflow.json`, "application/json");
+    downloadText(
+      JSON.stringify(buildProjectFile()),
+      `template_${sanitizeBaseName(s.doc.name)}.cflow.json`,
+      "application/json",
+    );
     toast("Documento salvo como template (.cflow.json).");
   } catch {
     toast("Não foi possível salvar o template.", "warn");

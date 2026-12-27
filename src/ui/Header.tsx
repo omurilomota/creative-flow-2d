@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ExternalLink, GraduationCap, Image, Redo2, Undo2 } from "lucide-react";
+import { ChevronDown, ExternalLink, GraduationCap, Image, Keyboard, Redo2, Save, Undo2 } from "lucide-react";
 import { Btn, IconBtn } from "./kit";
 import {
   AUTO_SAVE_KEY,
@@ -16,6 +16,7 @@ import {
   undo,
   useApp,
 } from "../store/store";
+import { describeShortcut } from "../model/shortcuts";
 
 function MenuItem({
   title,
@@ -37,6 +38,8 @@ function MenuItem({
 
 export function Header() {
   const app = useApp();
+  const saveKey = describeShortcut(app.shortcuts.save);
+  const saveAsKey = describeShortcut(app.shortcuts.saveAs);
   const [menu, setMenu] = useState<"examples" | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
@@ -71,8 +74,20 @@ export function Header() {
       <Btn variant="ghost" onClick={() => fileRef.current?.click()} title="Abrir um projeto salvo (.cflow.json)">
         Abrir
       </Btn>
-      <Btn variant="ghost" onClick={() => void saveProject()} title="Salvar projeto no computador (Ctrl+S)">
+      <Btn
+        variant="ghost"
+        onClick={() => void saveProject()}
+        title={saveKey ? `Salvar projeto no computador (${saveKey})` : "Salvar projeto no computador"}
+      >
         Salvar
+      </Btn>
+      <Btn
+        variant="ghost"
+        onClick={() => setDialog("saveAs")}
+        title={saveAsKey ? `Salvar com outro nome/formato (${saveAsKey})` : "Salvar com outro nome/formato"}
+      >
+        <Save size={13} />
+        Salvar como
       </Btn>
       <Btn
         variant="ghost"
@@ -149,10 +164,18 @@ export function Header() {
 
       <div className="mx-1 h-6 w-[2px] bg-edge2" />
 
-      <IconBtn title="Desfazer (Ctrl+Z)" onClick={() => undo()} disabled={!canUndo()}>
+      <IconBtn
+        title={`Desfazer${describeShortcut(app.shortcuts.undo) ? ` (${describeShortcut(app.shortcuts.undo)})` : ""}`}
+        onClick={() => undo()}
+        disabled={!canUndo()}
+      >
         <Undo2 size={15} />
       </IconBtn>
-      <IconBtn title="Refazer (Ctrl+Shift+Z)" onClick={() => redo()} disabled={!canRedo()}>
+      <IconBtn
+        title={`Refazer${describeShortcut(app.shortcuts.redo) ? ` (${describeShortcut(app.shortcuts.redo)})` : ""}`}
+        onClick={() => redo()}
+        disabled={!canRedo()}
+      >
         <Redo2 size={15} />
       </IconBtn>
       <span className="text-[10px] font-mono text-dim mx-1 whitespace-nowrap">
@@ -179,6 +202,10 @@ export function Header() {
         >
           <GraduationCap size={13} />
           Reabrir tutorial
+        </Btn>
+        <Btn variant="ghost" onClick={() => setDialog("shortcuts")} title="Personalizar os atalhos de teclado">
+          <Keyboard size={13} />
+          Atalhos
         </Btn>
         <Btn variant="outline" onClick={() => setDialog("help")} title="Guia rápido, atalhos e limitações do MVP">
           Ajuda

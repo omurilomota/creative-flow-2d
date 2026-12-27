@@ -25,21 +25,24 @@ import {
   undo,
 } from "./store/store";
 import { STEP_ORDER, type ToolId } from "./model/flow";
+import { actionForToken, shortcutTokenFromEvent, type ShortcutAction } from "./model/shortcuts";
 
-const TOOL_KEYS: Record<string, ToolId> = {
-  b: "brush",
-  l: "pencil",
-  e: "eraser",
-  s: "select",
-  c: "circle",
-  r: "rect",
-  g: "floodFill",
-  i: "colorPicker",
-  m: "magicWand",
-  k: "bone",
-  j: "pivot",
-  h: "pan",
-};
+/** Ações de atalho que apenas trocam a ferramenta ativa. */
+const TOOL_ACTIONS: ShortcutAction[] = [
+  "select",
+  "brush",
+  "pencil",
+  "eraser",
+  "circle",
+  "rect",
+  "line",
+  "floodFill",
+  "colorPicker",
+  "magicWand",
+  "bone",
+  "pivot",
+  "pan",
+];
 
 export default function App() {
   const app = useApp();
@@ -62,29 +65,6 @@ export default function App() {
       }
       if (typing) return;
       if (getState().dialog) return;
-      const ctrl = e.ctrlKey || e.metaKey;
-      const k = e.key.toLowerCase();
-      if (ctrl && k === "z") {
-        e.preventDefault();
-        if (e.shiftKey) redo();
-        else undo();
-        return;
-      }
-      if (ctrl && k === "y") {
-        e.preventDefault();
-        redo();
-        return;
-      }
-      if (ctrl && k === "s") {
-        e.preventDefault();
-        void saveProject();
-        return;
-      }
-      if (e.code === "Space") {
-        e.preventDefault();
-        togglePlay();
-        return;
-      }
       if (e.key === "ArrowLeft") {
         e.preventDefault();
         prevFrame();
@@ -105,16 +85,45 @@ export default function App() {
         lastFrame();
         return;
       }
-      if (k === "f") {
-        fitView();
-        return;
-      }
       if (["1", "2", "3", "4", "5", "6"].includes(e.key)) {
         setStep(STEP_ORDER[Number(e.key) - 1]);
         return;
       }
-      const tool = TOOL_KEYS[k];
-      if (tool) setTool(tool);
+
+      // Atalhos configuráveis: o mapa do store é a única fonte da verdade.
+      const token = shortcutTokenFromEvent(e);
+      if (!token) return;
+      const action = actionForToken(getState().shortcuts, token);
+      if (!action) return;
+      if (TOOL_ACTIONS.includes(action)) {
+        setTool(action as ToolId);
+        return;
+      }
+      switch (action) {
+        case "fitView":
+          fitView();
+          break;
+        case "playPause":
+          e.preventDefault();
+          togglePlay();
+          break;
+        case "save":
+          e.preventDefault();
+          void saveProject();
+          break;
+        case "saveAs":
+          e.preventDefault();
+          setDialog("saveAs");
+          break;
+        case "undo":
+          e.preventDefault();
+          undo();
+          break;
+        case "redo":
+          e.preventDefault();
+          redo();
+          break;
+      }
     };
 
     window.addEventListener("keydown", onKey);

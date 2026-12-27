@@ -34,6 +34,7 @@ import {
 import { buildLayerMatrices, buildRenderPlan } from "../model/renderPlan";
 import { IDENTITY, apply, poseMapAt, worldMatrices } from "../model/transform";
 import { getHint, type HintAction, type StepId, type ToolId } from "../model/flow";
+import { describeShortcut, type ShortcutAction } from "../model/shortcuts";
 import type { EditMode } from "../model/renderPlan";
 import { drawScene, type SceneBoneView, type ScenePivotView } from "../render/render";
 
@@ -148,6 +149,16 @@ function OptionsBar() {
       {tool === "floodFill" && <span className={barText("text-ink")}><b className="font-mono">BALDE DE TINTA</b></span>}
       {tool === "colorPicker" && <span className={barText("text-ink")}><b className="font-mono">CONTA-GOTAS</b></span>}
       {tool === "magicWand" && <span className={barText("text-ink")}><b className="font-mono">VARINHA MÁGICA</b></span>}
+      <div className="h-5 w-[2px] bg-edge2" />
+      <span
+        className="text-[10px] font-mono uppercase text-dim"
+        title="Atalho configurável da ferramenta ativa (veja em Atalhos)"
+      >
+        tecla{" "}
+        <b className="text-ink">
+          {describeShortcut(app.shortcuts[tool as ShortcutAction] ?? "") || "—"}
+        </b>
+      </span>
     </div>
   );
 }
