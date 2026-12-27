@@ -22,7 +22,17 @@ Abra uma issue com:
 1. Faça um fork do repositório
 2. Crie uma branch a partir de `master`: `git checkout -b minha-feature`
 3. Faça suas alterações
-4. Teste localmente: `npm test` e `npm run build`
+4. Teste localmente antes de abrir o PR:
+   ```bash
+   ./node_modules/.bin/tsc --noEmit   # tipos (exit 0)
+   npm test                           # 68 testes (Vitest)
+   npm run build                      # build de produção
+   ```
+   Para os testes de fumaça no navegador (opcional):
+   ```bash
+   npx playwright install chromium
+   npm run test:e2e
+   ```
 5. Commit suas alterações: `git commit -m "feat: descrição"`
 6. Push para o seu fork: `git push origin minha-feature`
 7. Abra um Pull Request contra `master`

@@ -1,7 +1,8 @@
 # Creative Flow 2D — Plano de Release GitHub
 
-Este documento organiza a sequência de release do projeto no GitHub.  
-O repositório está local (sem remote configurado ainda). Para publicar, siga os passos da seção "Como publicar".
+Este documento organiza a sequência de release do projeto no GitHub.
+O repositório **já está publicado** em <https://github.com/omurilomota/creative-flow-2d> (público,
+branch principal `master`), com `LICENSE` (MIT) e `CONTRIBUTING.md` na raiz.
 
 ---
 
@@ -10,12 +11,12 @@ O repositório está local (sem remote configurado ainda). Para publicar, siga o
 | Milestone | Versão | Foco | Status |
 |---|---|---|---|
 | **MVP Industrial** | `v0.1.0` | UI oficina industrial, export Godot, bugs críticos, demo lutador | Pronto para tag |
-| **Animação polida** | `v0.2.0` | Easing, trim automático, autossave, mais demos | Em andamento |
+| **Animação polida** | `v0.2.0` | Clipes de ação, tutorial guiado, atalhos configuráveis, salvar como | Implementado (aguardando tag) |
 | **Release pública** | `v1.0.0` | Documentação, testes Godot end-to-end, release GitHub | Planejado |
 
 ---
 
-## 2. Issues sugeridas (8 issues)
+## 2. Issues sugeridas
 
 ### v0.1.0 — MVP Industrial
 
@@ -26,7 +27,7 @@ O repositório está local (sem remote configurado ainda). Para publicar, siga o
 | 3 | Remover código morto poseBoneToward | `refactor`, `cleanup` | Função órfã removida de document.ts |
 | 4 | Export Godot (spritesheet + JSON + GDScript) | `feature`, `godot` | Pacote .zip pronto para importar no Godot 4.x |
 | 5 | UI estilo oficina industrial | `ui`, `design` | Fundo preto, amarelo segurança, bordas duras, sem blur/gradiente |
-| 6 | Demo de lutador de jogo de luta | `feature`, `demo` | 10 partes, 10 ossos, animações idle/soco/chute (48 quadros) |
+| 6 | Demo de lutador de jogo de luta | `feature`, `demo` | 20 camadas, 10 ossos, 72 quadros em 8 clipes de ação |
 | 7 | Ícone favicon profissional | `ui` | SVG com osso + pincel, estilo oficina |
 
 ### v0.2.0 — Animação polida
@@ -36,6 +37,10 @@ O repositório está local (sem remote configurado ainda). Para publicar, siga o
 | 8 | Easing nas chaves de animação | `feature`, `animation` | linear, ease-in, ease-out, ease-in-out, step |
 | 9 | Trim automático na exportação | `feature`, `export` | Recorta transparência por quadro na spritesheet |
 | 10 | Autossave local (localStorage) | `feature`, `ux` | Debounce 2s, restauração ao abrir, aviso >4.5 MB |
+| 11 | Clipes de ação na linha do tempo | `feature`, `animation` | Fatias nomeadas (`anim.clips`), faixa colorida e seletor no painel |
+| 12 | Tutorial "Artista Supremo" | `feature`, `ux` | 6 passos guiados, preferência persistida, botão "Reabrir tutorial" |
+| 13 | Atalhos configuráveis | `feature`, `ux` | Mapa no store, editor com captura de tecla, troca em conflito |
+| 14 | Salvar como (nome + formato) | `feature`, `files` | Diálogo com `.cflow.json` / `.cflow.zip` e renomeação do documento |
 
 ---
 
@@ -53,59 +58,67 @@ O repositório está local (sem remote configurado ainda). Para publicar, siga o
 
 ## 4. Checklist de pré-release (v0.1.0)
 
-- [ ] `npx tsc --noEmit` — exit 0
-- [ ] `npm test` — 44/45 passando (falha do `unzip` é ambiente Windows, não código)
-- [ ] `npm run build` — `dist/index.html` gerado com sucesso
+- [x] `npx tsc --noEmit` — exit 0
+- [x] `npm test` — **68/68** (52 do modelo/serialização/clipes + 8 de atalhos + 4 do pintor procedural + 4 do store/nomes de arquivo)
+- [x] `npm run build` — `dist/` gerado com sucesso
+- [x] `LICENSE` (MIT) e `CONTRIBUTING.md` presentes
+- [x] Remote público configurado (`origin`)
+- [ ] `npm run test:e2e` (Playwright) — exige navegador instalado (`npx playwright install chromium`)
 - [ ] Export Godot validado no Godot 4.x (teste end-to-end feito com Godot 4.3)
 - [ ] UI oficina industrial sem blur, sem gradiente, sem cores neon
-- [ ] Demo lutador de jogo de luta funcionando (idle, soco, chute)
-- [ ] Ícone favicon profissional
-- [ ] Commit limpo na branch master
+- [ ] Demo lutador funcionando (idle, andar, socos, chutes, desviar, golpe)
+- [ ] Merge na `master` e tag `v0.1.0` publicada
 
 ---
 
-## 5. Como publicar no GitHub
+## 5. Como publicar a release
 
-O repositório está local em `C:\Users\muril\Documentos\2d-creative-flow-mvp`. Para publicar:
+O remote já existe; falta apenas a tag e a release:
 
 ```bash
-# 1. No GitHub, crie um repositório público chamado "creative-flow-2d" (não inicialize com README)
+# 1. Garanta que a master está atualizada com o trabalho aprovado
+git checkout master
+git pull --ff-only
 
-# 2. No terminal local, adicione o remote:
-git remote add origin https://github.com/SEU_USUARIO/creative-flow-2d.git
+# 2. Rode a bateria de validação
+./node_modules/.bin/tsc --noEmit && npm test && npm run build
 
-# 3. Envie a branch master:
-git branch -M master
-git push -u origin master
-
-# 4. Crie a tag da release:
-git tag v0.1.0
+# 3. Crie e envie a tag anotada
+git tag -a v0.1.0 -m "Creative Flow 2D v0.1.0 — MVP industrial"
 git push origin v0.1.0
 
-# 5. No GitHub, vá em Releases → "Draft a new release", selecione a tag v0.1.0
+# 4. Publique a release (notas prontas na seção 6 deste documento)
+gh release create v0.1.0 --title "v0.1.0 — MVP industrial" --notes-file RELEASE_NOTES.md
 ```
 
----
-
-## 6. Subagentes sugeridos para organizar o GitHub
-
-Se quiser lançar subagentes para isso, aqui estão os papéis:
-
-| Subagente | Papel | O que faria |
-|-----------|-------|-------------|
-| **GitHub Admin** | Configurar repositório | Criar remote, branches, protegê master, adicionar collaborators |
-| **Issue Manager** | Criar issues | Abrir as 10 issues listadas acima com labels e milestones corretos |
-| **Project Board** | Organizar board | Criar o project board com as 5 colunas e mover issues |
-| **Release Manager** | Tagar e publicar | Criar tag v0.1.0, gerar release notes, publicar no GitHub Releases |
-| **QA Tester** | Validar | Rodar tsc, testes, build, testar export no Godot antes de cada tag |
+> **Importante:** não marque a tag antes do merge na `master` — a tag deve apontar para o commit
+> publicado, não para uma branch de trabalho.
 
 ---
 
-## 7. Estado atual do repositório
+## 6. Notas de release sugeridas (v0.1.0)
 
-- Branch: `master`
-- Último commit: `cdd4d82` (feat: corrigir problemas visuais UI industrial, demo luta e preparar release)
-- 17 arquivos modificados no commit anterior
-- Repositório: **local apenas** (sem remote GitHub configurado)
+**Creative Flow 2D — MVP industrial**
 
-Quando você estiver pronto, me avise e eu te ajudo com os comandos exatos para publicar.
+Editor 2D no navegador para desenhar, separar partes, montar esqueleto rígido, animar e exportar
+para Godot 4.x — tudo em um único documento local, sem nuvem.
+
+**Destaques**
+
+- Fluxo guiado em 6 etapas (Arte → Camadas → Partes → Esqueleto → Animação → Exportar).
+- Ferramentas de desenho: pincel, lápis pixel-perfect, borracha, formas, balde, conta-gotas e
+  varinha mágica, com seleção retangular e separação em camadas.
+- Rig rígido com hierarquia de ossos, pivôs por parte, poses por quadro e quadro a quadro (cels).
+- Linha do tempo com clipes de ação nomeados (72 quadros / 8 clipes no exemplo do lutador).
+- Exportação: PNG do quadro, spritesheet PNG + JSON, sequência em ZIP e pacote Godot.
+- Projeto em `.cflow.json` (legível) ou `.cflow.zip` (compactado), com **Salvar como**.
+- Tutorial "Artista Supremo" em 6 passos e atalhos de teclado configuráveis.
+- Autossave local, desfazer/refazer em 60 níveis e normalização defensiva ao abrir arquivos.
+
+**Limitações conhecidas**
+
+- Transformação rígida: sem skinning, IK ou deformação de malha.
+- Interpolação linear entre chaves (sem editor de curvas).
+- Um osso por camada; sem máscaras ou modos de mesclagem.
+
+**Licença:** MIT.
