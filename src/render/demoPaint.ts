@@ -235,6 +235,18 @@ function drawFightHead(ctx: C2D): void {
   ctx.lineTo(FIGHT.nose.cx + 1.4, FIGHT.nose.cy + 2.4);
   ctx.stroke();
   ctx.restore();
+  // bochechas leves
+  ellipse(ctx, cx - rx * 0.45, cy + ry * 0.28, 3.5, 2.6, "rgba(244,114,82,0.35)", false);
+  ellipse(ctx, cx + rx * 0.45, cy + ry * 0.28, 3.5, 2.6, "rgba(244,114,82,0.35)", false);
+  // linha do queixo (define a mandíbula)
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = SKIN_DEEP;
+  ctx.beginPath();
+  ctx.arc(cx, cy + ry - 2, rx * 0.55, 0.28 * Math.PI, 0.72 * Math.PI);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawFightHair(ctx: C2D): void {
@@ -458,6 +470,19 @@ function drawFightTorso(ctx: C2D): void {
   ctx.beginPath();
   ctx.moveTo(x + w / 2, y + 22);
   ctx.lineTo(x + w / 2, y + h - 26);
+  ctx.stroke();
+  ctx.restore();
+  // bolso do peito
+  roundRect(ctx, x + w * 0.6, y + h * 0.4, 14, 16, 4, OUTFIT_DARK, true, 2);
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = OUTFIT_LIGHT;
+  ctx.beginPath();
+  ctx.moveTo(x + w * 0.6, y + h * 0.48);
+  ctx.lineTo(x + w * 0.74, y + h * 0.56);
+  ctx.lineTo(x + w * 0.6, y + h * 0.64);
+  ctx.closePath();
   ctx.stroke();
   ctx.restore();
 }

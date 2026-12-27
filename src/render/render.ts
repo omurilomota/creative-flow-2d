@@ -180,6 +180,7 @@ interface FrameState {
   canvasById: Map<string, HTMLCanvasElement>;
   forceFull: boolean;
   initialized: boolean;
+  hadDraft: boolean;
 }
 
 const state: FrameState = {
@@ -189,6 +190,7 @@ const state: FrameState = {
   canvasById: new Map(),
   forceFull: true,
   initialized: false,
+  hadDraft: false,
 };
 
 let rafId = -1;
@@ -561,10 +563,11 @@ function drawSceneNow(ctx: CanvasRenderingContext2D, p: SceneParams): void {
   if (contentChanged || viewChanged) {
     // Redesenho completo (clearRect + fundo + conteúdo + overlays).
     drawSceneFull(ctx, p);
-  } else if (p.draft) {
+  } else if (p.draft || state.hadDraft) {
     // Um rascunho de arrasto (círculo/retângulo/linha/seleção/osso) se move
-    // a cada evento do mouse. Redesenha tudo para apagar o preview anterior e
-    // não deixar rastro de linhas durante o arrasto.
+    // a cada evento do mouse, ou acabou de terminar (rascunho anterior ainda
+    // pintado no canvas). Redesenha tudo para apagar o preview anterior e
+    // não deixar rastro de linhas durante/depois do arrasto.
     drawSceneFull(ctx, p);
   } else {
     // Só os overlays mudaram: redesenha apenas eles sobre o conteúdo existente.
@@ -575,4 +578,5 @@ function drawSceneNow(ctx: CanvasRenderingContext2D, p: SceneParams): void {
   state.viewSig = viewSig;
   state.overlaySig = overlaySig;
   state.canvasById = canvasRefsSnapshot(p);
+  state.hadDraft = !!p.draft;
 }

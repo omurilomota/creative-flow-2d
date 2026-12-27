@@ -594,7 +594,24 @@ function buildFightDoc(): Doc {
   const bKneeL = boneBetween("Joelho esquerdo", bHipL.id, mul(bodyRest, restLocal(bHipL)), FIGHT.shoeL.origin, FIGHT.shoeL.end);
   const bHipR = boneBetween("Quadril direito", body.id, bodyRest, FIGHT.legR.origin, FIGHT.legR.end);
   const bKneeR = boneBetween("Joelho direito", bHipR.id, mul(bodyRest, restLocal(bHipR)), FIGHT.shoeR.origin, FIGHT.shoeR.end);
-  doc.bones.push(bNeck, bShoulderL, bElbowL, bShoulderR, bElbowR, bHipL, bKneeL, bHipR, bKneeR);
+  // Tornozelos: ossos de descanso identidade no espaço do joelho. Como o tornozelo
+  // não tem pose própria, seu delta de animação é idêntico ao do joelho e o calçado
+  // segue a perna exatamente como antes — só completa a hierarquia (quadril → joelho → tornozelo).
+  const bAnkleL = newBone("Tornozelo esquerdo", {
+    parentId: bKneeL.id,
+    x: 0,
+    y: 0,
+    rotation: 0,
+    length: distance(FIGHT.shoeL.origin, FIGHT.shoeL.end),
+  });
+  const bAnkleR = newBone("Tornozelo direito", {
+    parentId: bKneeR.id,
+    x: 0,
+    y: 0,
+    rotation: 0,
+    length: distance(FIGHT.shoeR.origin, FIGHT.shoeR.end),
+  });
+  doc.bones.push(bNeck, bShoulderL, bElbowL, bShoulderR, bElbowR, bHipL, bKneeL, bHipR, bKneeR, bAnkleL, bAnkleR);
 
   const bind = (layer: Layer, bone: Bone, pivot: Vec2) => {
     markPart(doc, layer.id, true);
@@ -619,9 +636,9 @@ function buildFightDoc(): Doc {
   bind(armR, bShoulderR, FIGHT.armR.origin);
   bind(gloveR, bElbowR, FIGHT.gloveR.origin);
   bind(legL, bHipL, FIGHT.legL.origin);
-  bind(shoeL, bKneeL, FIGHT.shoeL.origin);
+  bind(shoeL, bAnkleL, FIGHT.shoeL.origin);
   bind(legR, bHipR, FIGHT.legR.origin);
-  bind(shoeR, bKneeR, FIGHT.shoeR.origin);
+  bind(shoeR, bAnkleR, FIGHT.shoeR.origin);
 
   keyframes(doc, body.id, FIGHT_BODY_KEYS);
   keyframes(doc, bNeck.id, FIGHT_HEAD_KEYS);

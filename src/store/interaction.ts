@@ -431,7 +431,10 @@ function finishShape(sg: ShapeGesture): void {
   }
   ctx.stroke();
   ctx.restore();
-  touch();
+  // Não chama touch() aqui: a publicação é feita por endToolGesture após
+  // definir g = null, evitando um frame intermediário em que o desenho
+  // definitivo e o preview do rascunho ficariam sobrepostos (fantasma/rastro
+  // logo após soltar). Mantém consistência com finishSelect e finishBoneCreate.
 }
 
 /* ------------------------------------------------------------ selection */
