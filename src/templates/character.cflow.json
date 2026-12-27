@@ -36,7 +36,8 @@
       "fps": 12,
       "duration": 24,
       "loop": true,
-      "tracks": []
+      "tracks": [],
+      "clips": []
     }
   },
   "rasters": {}
