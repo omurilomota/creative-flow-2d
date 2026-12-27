@@ -1,0 +1,7 @@
+[workspace]
+members = [
+    "studio-core",
+    "studio-ui",
+    "studio-app",
+]
+resolver = "2"

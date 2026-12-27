@@ -21,6 +21,7 @@ import {
 import { buildLayerMatrices, type EditMode } from "../model/renderPlan";
 import { cloneCanvas, createCanvas, ctx2d } from "../render/raster";
 import type { SceneDraft } from "../render/render";
+import { markFullRedraw } from "../render/render";
 import { getState, moveLayer, pushHistory, rotateLayer, scheduleAutoSave, setColor, setTool, toast, touch } from "./store";
 
 interface StrokeGesture {
@@ -81,6 +82,8 @@ interface LayerMoveGesture {
   layerId: string;
   start: Vec2;
   current: Vec2;
+  /** Deslocamento alvo (current - start) em pixels do documento, enquanto o arrasto está ativo. */
+  previewOffset: Vec2;
 }
 
 interface LayerRotateGesture {
@@ -91,6 +94,8 @@ interface LayerRotateGesture {
   center: Vec2;
   startAngle: number;
   currentAngle: number;
+  /** Ângulo delta (currentAngle - startAngle) em radianos, enquanto o arrasto está ativo. */
+  previewRotation: number;
 }
 
 type Gesture =
@@ -114,6 +119,76 @@ export function getDraft(): SceneDraft | null {
   if (g.kind === "select") return { kind: "select", a: g.anchor, b: g.current };
   if (g.kind === "bone-create") return { kind: "bone", a: g.start, b: g.current };
   if (g.kind === "shape") return { kind: g.tool, a: g.start, b: g.current };
+  return null;
+}
+
+/** Pré-visualização do arrasto de mover camada, se houver um ativo. */
+export function getLayerMovePreview(): { layerId: string; offset: Vec2 } | null {
+  return g?.kind === "moveLayer" ? { layerId: g.layerId, offset: g.previewOffset } : null;
+}
+
+/** Pré-visualização do arrasto de rotacionar camada, se houver um ativo. */
+export function getLayerRotatePreview(): {
+  layerId: string;
+  center: Vec2;
+  current: Vec2;
+  startAngle: number;
+  currentAngle: number;
+  rotation: number;
+} | null {
+  if (g?.kind !== "rotateLayer") return null;
+  return {
+    layerId: g.layerId,
+    center: g.center,
+    current: g.current,
+    startAngle: g.startAngle,
+    currentAngle: g.currentAngle,
+    rotation: g.previewRotation,
+  };
+}
+
+/**
+ * Pré-visualização numérica do gesto de mover/rotacionar camada em andamento.
+ * Devolve null quando não há gesto ativo ou quando o gesto não é de camada.
+ *
+ * - moveLayer: dx/dy são o deslocamento em px do documento desde o início do arrasto.
+ * - rotateLayer: deg é o desvio angular em graus desde o início do arrasto
+ *   (positivo = anti-horário, normalizado para [-180, 180]).
+ */
+export interface GesturePreview {
+  kind: "move" | "rotate";
+  layerId: string;
+  /** Deslocamento em X desde o início do gesto (document pixels). */
+  dx: number;
+  /** Deslocamento em Y desde o início do gesto (document pixels). */
+  dy: number;
+  /** Desvio angular desde o início do gesto, em graus. */
+  deg: number;
+}
+
+export function getGesturePreview(): GesturePreview | null {
+  if (!g) return null;
+  if (g.kind === "moveLayer") {
+    return {
+      kind: "move",
+      layerId: g.layerId,
+      dx: g.current.x - g.start.x,
+      dy: g.current.y - g.start.y,
+      deg: 0,
+    };
+  }
+  if (g.kind === "rotateLayer") {
+    let delta = g.currentAngle - g.startAngle;
+    while (delta > Math.PI) delta -= Math.PI * 2;
+    while (delta < -Math.PI) delta += Math.PI * 2;
+    return {
+      kind: "rotate",
+      layerId: g.layerId,
+      dx: 0,
+      dy: 0,
+      deg: (delta * 180) / Math.PI,
+    };
+  }
   return null;
 }
 
@@ -190,14 +265,21 @@ export function moveToolGesture(p: Vec2): void {
       g.current = p;
       touch();
       break;
-    case "moveLayer":
-      g.current = p;
+    case "moveLayer": {
+      const mg = g as LayerMoveGesture;
+      mg.current = p;
+      mg.previewOffset = { x: p.x - mg.start.x, y: p.y - mg.start.y };
       touch();
       break;
+    }
     case "rotateLayer": {
       const rg = g as LayerRotateGesture;
       rg.current = p;
       rg.currentAngle = Math.atan2(p.y - rg.center.y, p.x - rg.center.x);
+      let rot = rg.currentAngle - rg.startAngle;
+      while (rot > Math.PI) rot -= Math.PI * 2;
+      while (rot < -Math.PI) rot += Math.PI * 2;
+      rg.previewRotation = rot;
       touch();
       break;
     }
@@ -206,6 +288,7 @@ export function moveToolGesture(p: Vec2): void {
 
 export function endToolGesture(): void {
   if (!g) return;
+  const wasLayerGesture = g.kind === "moveLayer" || g.kind === "rotateLayer";
   if (g.kind === "select") finishSelect(g);
   else if (g.kind === "bone-create") finishBoneCreate(g);
   else if (g.kind === "shape") finishShape(g);
@@ -214,13 +297,19 @@ export function endToolGesture(): void {
   g = null;
   touch();
   scheduleAutoSave();
+  // Garante que o fantasma de pré-visualização seja apagado do canvas ao
+  // encerrar o arrasto de camada (o desenho definitivo já foi aplicado ou
+  // o arrasto foi muito pequeno e não mutou o documento).
+  if (wasLayerGesture) markFullRedraw();
 }
 
 export function cancelToolGesture(): void {
   if (!g) return;
+  const wasLayerGesture = g.kind === "moveLayer" || g.kind === "rotateLayer";
   g = null;
   touch();
   scheduleAutoSave();
+  if (wasLayerGesture) markFullRedraw();
 }
 
 /* -------------------------------------------------------------- strokes */
@@ -497,7 +586,7 @@ function beginMoveLayer(p: Vec2): void {
     touch();
     return;
   }
-  g = { kind: "moveLayer", layerId: layer.id, start: p, current: p };
+  g = { kind: "moveLayer", layerId: layer.id, start: p, current: p, previewOffset: { x: 0, y: 0 } };
   touch();
 }
 
@@ -528,6 +617,7 @@ function beginRotateLayer(p: Vec2): void {
     center,
     startAngle,
     currentAngle: startAngle,
+    previewRotation: 0,
   };
   touch();
 }

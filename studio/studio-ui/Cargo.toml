@@ -1,0 +1,13 @@
+[package]
+name = "studio-ui"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+egui = "0.23"
+eframe = "0.23"
+winit = "0.29"
+wgpu = "0.19"
+rfd = "0.13"
+image = "0.25"
+studio-core = { path = "../studio-core" }

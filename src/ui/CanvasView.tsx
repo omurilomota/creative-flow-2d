@@ -23,20 +23,35 @@ import {
   zoomAt,
   zoomBy,
   zoomTo,
+  type AppState,
 } from "../store/store";
 import {
   beginToolGesture,
   cancelToolGesture,
   endToolGesture,
   getDraft,
+  getGesturePreview,
+  getLayerMovePreview,
+  getLayerRotatePreview,
   moveToolGesture,
 } from "../store/interaction";
 import { buildLayerMatrices, buildRenderPlan } from "../model/renderPlan";
-import { IDENTITY, apply, poseMapAt, worldMatrices } from "../model/transform";
+import {
+  IDENTITY,
+  apply,
+  type Mat,
+  mul,
+  poseMapAt,
+  rotateMat,
+  translateMat,
+  worldMatrices,
+} from "../model/transform";
+import type { Vec2 } from "../model/types";
 import { getHint, type HintAction, type StepId, type ToolId } from "../model/flow";
 import { describeShortcut, type ShortcutAction } from "../model/shortcuts";
 import type { EditMode } from "../model/renderPlan";
-import { drawScene, type SceneBoneView, type ScenePivotView } from "../render/render";
+import * as D from "../model/document";
+import { drawOps, drawScene, type SceneBoneView, type ScenePivotView } from "../render/render";
 
 const PRESETS = ["#eab308", "#f97316", "#ef4444", "#a3a3a3", "#1a1a1a", "#333333", "#0f0f0f"];
 
@@ -301,6 +316,149 @@ function Toasts() {
   );
 }
 
+/* ------------------------------------------------- feedback numérico do arrasto */
+
+function DragFeedback({ pointer }: { pointer: { x: number; y: number } }) {
+  const preview = getGesturePreview();
+  if (!preview) return null;
+  const isMove = preview.kind === "move";
+  return (
+    <div
+      className="pointer-events-none fixed z-50 flex items-center gap-1.5 rounded-none border-2 border-edge bg-bg px-2 py-0.5 shadow-industrial text-[11px] font-mono text-ink whitespace-nowrap"
+      style={{ left: pointer.x + 12, top: pointer.y + 12 }}
+    >
+      {isMove ? (
+        <>
+          <span className="text-dim">X:</span>
+          <span className="tabular-nums">{Math.round(preview.dx)}px</span>
+          <span className="text-dim mx-1">Y:</span>
+          <span className="tabular-nums">{Math.round(preview.dy)}px</span>
+        </>
+      ) : (
+        <>
+          <span className="text-dim">Rot:</span>
+          <span className="tabular-nums">{Math.round(preview.deg)}°</span>
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Desenha, sobre o frame já renderizado, o fantasma da camada que está sendo
+ * arrastada (mover ou rotacionar), o pivô destacado e, para rotação, o arco
+ * angular em torno do pivô. Tudo em espaço de documento, sobrepondo o desenho
+ * definitivo para mostrar para onde a camada vai antes de soltar o botão.
+ */
+function drawLayerPreview(ctx: CanvasRenderingContext2D, st: AppState, dpr: number): void {
+  const movePrev = getLayerMovePreview();
+  const rotatePrev = getLayerRotatePreview();
+  if (!movePrev && !rotatePrev) return;
+
+  const doc = st.doc;
+  const layer = D.findLayer(doc, (movePrev ?? rotatePrev!)!.layerId);
+  if (!layer) return;
+  const active = D.activeRasterOf(layer, st.frame);
+  if (!active.rasterId) return;
+  const raster = st.rasters.get(active.rasterId);
+  if (!raster) return;
+
+  const { zoom, panX, panY } = st.view;
+  const matrix = buildLayerMatrices(doc, st.frame, st.mode).get(layer.id) ?? IDENTITY;
+
+  let center: Vec2;
+  let previewMat: Mat;
+  if (movePrev) {
+    center = layer.pivot ? apply(matrix, layer.pivot) : { x: doc.width / 2, y: doc.height / 2 };
+    previewMat = mul(translateMat(movePrev.offset.x, movePrev.offset.y), matrix);
+  } else {
+    center = rotatePrev!.center;
+    const theta = rotatePrev!.rotation;
+    previewMat = mul(
+      mul(translateMat(center.x, center.y), mul(rotateMat(theta), translateMat(-center.x, -center.y))),
+      matrix,
+    );
+  }
+
+  // Espaço do documento: mesma transformação usada por drawScene para o conteúdo.
+  ctx.save();
+  ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * panX, dpr * panY);
+
+  // Fantasma da camada na posição alvo: mais opaco, com destaque.
+  ctx.save();
+  ctx.globalAlpha = 0.45;
+  drawOps(
+    ctx,
+    [{ layerId: layer.id, rasterId: active.rasterId, matrix: previewMat, cel: false }],
+    st.rasters,
+  );
+  ctx.restore();
+
+  // Contorno dos cantos da camada na posição alvo.
+  const corners = [
+    { x: 0, y: 0 },
+    { x: doc.width, y: 0 },
+    { x: doc.width, y: doc.height },
+    { x: 0, y: doc.height },
+  ].map((c) => apply(previewMat, c));
+  ctx.save();
+  ctx.setLineDash([6, 4]);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "#eab308";
+  ctx.beginPath();
+  ctx.moveTo(corners[0].x, corners[0].y);
+  for (const c of corners.slice(1)) ctx.lineTo(c.x, c.y);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // Arco de rotação em torno do pivô, com seta na posição atual.
+  if (rotatePrev) {
+    const radius = Math.max(40, Math.hypot(center.x - rotatePrev.current.x, center.y - rotatePrev.current.y));
+    ctx.save();
+    ctx.strokeStyle = "#eab308";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(center.x, center.y, radius, rotatePrev.startAngle, rotatePrev.currentAngle);
+    ctx.stroke();
+    const end = {
+      x: center.x + Math.cos(rotatePrev.currentAngle) * radius,
+      y: center.y + Math.sin(rotatePrev.currentAngle) * radius,
+    };
+    ctx.beginPath();
+    ctx.arc(end.x, end.y, 3, 0, Math.PI * 2);
+    ctx.fillStyle = "#eab308";
+    ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.restore(); // volta para a transformação de tela (apenas dpr)
+
+  // Pivô destacado (círculo maior, amarelo #eab308) em coordenadas de tela.
+  const sc = { x: panX + center.x * zoom, y: panY + center.y * zoom };
+  ctx.save();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const r = 9;
+  ctx.strokeStyle = "#eab308";
+  ctx.fillStyle = "#eab308";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(sc.x, sc.y, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(sc.x - r - 2, sc.y);
+  ctx.lineTo(sc.x + r + 2, sc.y);
+  ctx.moveTo(sc.x, sc.y - r - 2);
+  ctx.lineTo(sc.x, sc.y + r + 2);
+  ctx.stroke();
+  ctx.fillStyle = "#050505";
+  ctx.beginPath();
+  ctx.arc(sc.x, sc.y, 1.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 /* ---------------------------------------------------------- canvas view */
 
 export function CanvasView() {
@@ -310,6 +468,8 @@ export function CanvasView() {
   const panRef = useRef<{ x: number; y: number } | null>(null);
   const pointerRef = useRef<number | null>(null);
   const [panning, setPanning] = useState(false);
+  /** Posição atual do ponteiro em coordenadas de tela (atualizada apenas durante arrasto). */
+  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
 
   // Measure the viewport for fit/zoom maths.
   useEffect(() => {
@@ -397,6 +557,10 @@ export function CanvasView() {
       selection: st.selection,
       draft: getDraft(),
     });
+
+    // Pré-visualização visual durante arrasto de camada (mover / rotacionar):
+    // fantasma da camada na posição alvo, pivô destacado e arco de rotação.
+    drawLayerPreview(ctx, st, dpr);
   };
 
   // Redraw after every render (every store touch re-renders this component).
@@ -438,6 +602,7 @@ export function CanvasView() {
       return;
     }
     if (pointerRef.current !== e.pointerId) return;
+    setPointer({ x: e.clientX, y: e.clientY });
     moveToolGesture(toDoc(e.clientX, e.clientY));
   };
 
@@ -478,6 +643,7 @@ export function CanvasView() {
       <HintCard />
       <ZoomCluster />
       <Toasts />
+      {pointer && <DragFeedback pointer={pointer} />}
     </div>
   );
 }
