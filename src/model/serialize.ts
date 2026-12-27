@@ -4,7 +4,7 @@
  */
 import { isEasing, type Bone, type Doc, type Key, type Layer, type RasterId, type Track, type Vec2 } from "./types";
 import { DOC_VERSION, DEFAULT_EASING, LIMITS, ZERO_POSE } from "./types";
-import { clamp, uid } from "./document";
+import { clamp, normalizeClips, uid } from "./document";
 
 export const PROJECT_FORMAT = "creativeflow2d";
 export const PROJECT_FORMAT_VERSION = 1;
@@ -35,7 +35,9 @@ export interface ProjectFile {
 }
 
 export function serializeDoc(doc: Doc): string {
-  return JSON.stringify(doc);
+  // Normalize clips defensively so the saved file always holds a valid clip list.
+  const anim = { ...doc.anim, clips: normalizeClips(doc.anim.clips, doc.anim.duration) };
+  return JSON.stringify({ ...doc, anim });
 }
 
 function isObj(v: unknown): v is Record<string, unknown> {
@@ -183,6 +185,7 @@ export function normalizeDoc(raw: unknown): Doc | null {
       duration,
       loop: rawAnim.loop !== false,
       tracks,
+      clips: normalizeClips(rawAnim.clips, duration),
     },
   };
 }

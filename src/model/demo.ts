@@ -2,8 +2,9 @@
  * Procedural demo character ("original assets"): geometry + rig, pure data.
  * The raster painting lives in src/render/demoPaint.ts (DOM).
  */
-import type { Bone, Doc, Layer, Pose, Vec2 } from "./types";
+import type { AnimationClip, Bone, Doc, Layer, Pose, Vec2 } from "./types";
 import {
+  addClip,
   bindLayer,
   createDoc,
   insertLayer,
@@ -66,6 +67,18 @@ export const DEMO_SHEET_OFFSET: Record<string, Vec2> = {
  */
 export const FIGHT = {
   head: { cx: 380, cy: 166, rx: 30, ry: 28, neck: { x: 380, y: 200 } as Vec2 },
+  hair: { cx: 380, cy: 140, rx: 34, ry: 13, quiff: { x: 26, y: -16 } as Vec2 },
+  earL: { cx: 349, cy: 170, rx: 9, ry: 13 },
+  earR: { cx: 411, cy: 170, rx: 9, ry: 13 },
+  browL: { x1: 379, y1: 153, x2: 394, y2: 150 },
+  browR: { x1: 399, y1: 150, x2: 414, y2: 153 },
+  eyeL: { cx: 386, cy: 164 },
+  eyeR: { cx: 401, cy: 164 },
+  mouth: { x1: 381, y1: 180, x2: 405, y2: 179 },
+  nose: { cx: 392, cy: 173 },
+  collar: { x: 352, y: 197, w: 56, h: 18 },
+  emblem: { cx: 380, cy: 254 },
+  neck: { x: 371, y: 194, w: 18, h: 28 },
   torso: {
     x: 342,
     y: 196,
@@ -91,6 +104,16 @@ export const FIGHT = {
 /** Raster ids referenced by the fighting-game demo document. */
 export const FIGHT_RASTER = {
   head: "demo_raster_fight_head",
+  hair: "demo_raster_fight_hair",
+  browL: "demo_raster_fight_brow_l",
+  browR: "demo_raster_fight_brow_r",
+  eyeL: "demo_raster_fight_eye_l",
+  eyeR: "demo_raster_fight_eye_r",
+  mouth: "demo_raster_fight_mouth",
+  earL: "demo_raster_fight_ear_l",
+  earR: "demo_raster_fight_ear_r",
+  collar: "demo_raster_fight_collar",
+  emblem: "demo_raster_fight_emblem",
   torso: "demo_raster_fight_torso",
   armL: "demo_raster_fight_arm_l",
   armR: "demo_raster_fight_arm_r",
@@ -259,11 +282,21 @@ function buildFightDoc(): Doc {
   const legR = insertLayer(doc, newLayer("Perna direita", { image: FIGHT_RASTER.legR }));
   const shoeR = insertLayer(doc, newLayer("Tênis direito", { image: FIGHT_RASTER.shoeR }));
   const torso = insertLayer(doc, newLayer("Tronco", { image: FIGHT_RASTER.torso }));
+  const collar = insertLayer(doc, newLayer("Colar", { image: FIGHT_RASTER.collar }));
+  const emblem = insertLayer(doc, newLayer("Emblema", { image: FIGHT_RASTER.emblem }));
+  const earL = insertLayer(doc, newLayer("Orelha esquerda", { image: FIGHT_RASTER.earL }));
+  const earR = insertLayer(doc, newLayer("Orelha direita", { image: FIGHT_RASTER.earR }));
   const armL = insertLayer(doc, newLayer("Braço esquerdo", { image: FIGHT_RASTER.armL }));
   const gloveL = insertLayer(doc, newLayer("Luva esquerda", { image: FIGHT_RASTER.gloveL }));
   const armR = insertLayer(doc, newLayer("Braço direito", { image: FIGHT_RASTER.armR }));
   const gloveR = insertLayer(doc, newLayer("Luva direita (soco)", { image: FIGHT_RASTER.gloveR }));
   const head = insertLayer(doc, newLayer("Cabeça", { image: FIGHT_RASTER.head }));
+  const hair = insertLayer(doc, newLayer("Cabelo", { image: FIGHT_RASTER.hair }));
+  const browL = insertLayer(doc, newLayer("Sobrancelha esquerda", { image: FIGHT_RASTER.browL }));
+  const browR = insertLayer(doc, newLayer("Sobrancelha direita", { image: FIGHT_RASTER.browR }));
+  const eyeL = insertLayer(doc, newLayer("Olho esquerdo", { image: FIGHT_RASTER.eyeL }));
+  const eyeR = insertLayer(doc, newLayer("Olho direito", { image: FIGHT_RASTER.eyeR }));
+  const mouth = insertLayer(doc, newLayer("Boca", { image: FIGHT_RASTER.mouth }));
 
   const body = newBone("Corpo", {
     x: FIGHT.torso.pelvis.x,
@@ -294,7 +327,17 @@ function buildFightDoc(): Doc {
     bindLayer(doc, layer.id, bone.id);
   };
   bind(torso, body, FIGHT.torso.pelvis);
+  bind(collar, body, { x: FIGHT.collar.x + FIGHT.collar.w / 2, y: FIGHT.collar.y + FIGHT.collar.h / 2 });
+  bind(emblem, body, { x: FIGHT.emblem.cx, y: FIGHT.emblem.cy });
   bind(head, bNeck, FIGHT.torso.neck);
+  bind(hair, bNeck, FIGHT.torso.neck);
+  bind(earL, bNeck, FIGHT.torso.neck);
+  bind(earR, bNeck, FIGHT.torso.neck);
+  bind(browL, bNeck, FIGHT.torso.neck);
+  bind(browR, bNeck, FIGHT.torso.neck);
+  bind(eyeL, bNeck, FIGHT.torso.neck);
+  bind(eyeR, bNeck, FIGHT.torso.neck);
+  bind(mouth, bNeck, FIGHT.torso.neck);
   bind(armL, bShoulderL, FIGHT.armL.origin);
   bind(gloveL, bElbowL, FIGHT.gloveL.origin);
   bind(armR, bShoulderR, FIGHT.armR.origin);

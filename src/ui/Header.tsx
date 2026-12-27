@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ExternalLink, Image, Redo2, Undo2 } from "lucide-react";
+import { ChevronDown, ExternalLink, GraduationCap, Image, Redo2, Undo2 } from "lucide-react";
 import { Btn, IconBtn } from "./kit";
 import {
   AUTO_SAVE_KEY,
@@ -11,6 +11,7 @@ import {
   openProjectFile,
   redo,
   saveProject,
+  startTutorial,
   setDialog,
   undo,
   useApp,
@@ -171,6 +172,14 @@ export function Header() {
         <div className="hidden min-w-0 flex-col items-end leading-tight md:flex" title={app.doc.name}>
           <div className="max-w-[280px] truncate text-[11px] font-mono text-ink">{app.doc.name}</div>
         </div>
+        <Btn
+          variant="ghost"
+          onClick={() => startTutorial()}
+          title="Reabrir tutorial do Artista Supremo"
+        >
+          <GraduationCap size={13} />
+          Reabrir tutorial
+        </Btn>
         <Btn variant="outline" onClick={() => setDialog("help")} title="Guia rápido, atalhos e limitações do MVP">
           Ajuda
         </Btn>

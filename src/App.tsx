@@ -3,6 +3,7 @@ import { CanvasView } from "./ui/CanvasView";
 import { FlowRail } from "./ui/FlowRail";
 import { Header } from "./ui/Header";
 import { Toolbar } from "./ui/Toolbar";
+import { ArtistaSupremo } from "./ui/ArtistaSupremo";
 import { RightPanel } from "./ui/StepPanels";
 import { Timeline } from "./ui/Timeline";
 import { Dialogs } from "./ui/Dialogs";
@@ -15,6 +16,7 @@ import {
   prevFrame,
   redo,
   saveProject,
+  useApp,
   setDialog,
   setStep,
   setTool,
@@ -40,6 +42,7 @@ const TOOL_KEYS: Record<string, ToolId> = {
 };
 
 export default function App() {
+  const app = useApp();
   useEffect(() => {
     if (getState().doc.name.startsWith("Mascote")) {
       toast("Exemplo aberto: pressione Reproduzir na linha do tempo. Use “Novo” ou “Exemplos” para trocar.");
@@ -126,6 +129,7 @@ export default function App() {
         <Toolbar />
         <main className="relative min-w-0 flex-1 bg-bg">
           <CanvasView />
+          {app.tutorialEnabled ? <ArtistaSupremo /> : null}
         </main>
         <RightPanel />
       </div>

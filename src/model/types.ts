@@ -79,11 +79,21 @@ export interface Track {
   keys: Key[];
 }
 
+/** Named, frame-bounded span of the animation (one action). */
+export interface AnimationClip {
+  name: string;
+  startFrame: number;
+  endFrame: number;
+  loop: boolean;
+}
+
 export interface AnimSettings {
   fps: number;
   duration: number;
   loop: boolean;
   tracks: Track[];
+  /** Action clips that slice the timeline into named segments (idle, walk, punch…). */
+  clips: AnimationClip[];
 }
 
 export interface Doc {

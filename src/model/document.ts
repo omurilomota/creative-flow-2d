@@ -2,7 +2,7 @@
  * Document operations. Pure module: mutates the passed Doc in place and
  * returns the affected records. No DOM, fully unit-testable.
  */
-import type { AnimSettings, Bone, Doc, Easing, Key, Layer, Pose, RasterId, Rect, Track, Vec2 } from "./types";
+import type { AnimationClip, AnimSettings, Bone, Doc, Easing, Key, Layer, Pose, RasterId, Rect, Track, Vec2 } from "./types";
 import { DOC_VERSION, DEFAULT_EASING, LIMITS } from "./types";
 import {
   apply,
@@ -55,6 +55,7 @@ export function createDoc(opts: {
       duration: clamp(Math.round(opts.duration ?? 24), LIMITS.minDuration, LIMITS.maxDuration),
       loop: opts.loop ?? true,
       tracks: [],
+      clips: [],
     },
   };
 }
@@ -396,7 +397,75 @@ export function setAnimSettings(doc: Doc, patch: Partial<Pick<AnimSettings, "fps
     const maxFrame = doc.anim.duration - 1;
     for (const track of doc.anim.tracks) track.keys = track.keys.filter((k) => k.frame <= maxFrame);
     doc.anim.tracks = doc.anim.tracks.filter((t) => t.keys.length > 0);
+    for (const clip of doc.anim.clips) {
+      clip.startFrame = clamp(clip.startFrame, 0, maxFrame);
+      clip.endFrame = clamp(clip.endFrame, 0, maxFrame);
+    }
+    doc.anim.clips = doc.anim.clips.filter((c) => c.startFrame <= c.endFrame);
   }
+}
+
+/* ------------------------------------------------------------- clips */
+
+/** Clamps a raw clip to [0, maxFrame] and returns a valid AnimationClip, or null when unusable. */
+export function normalizeClip(raw: unknown, maxFrame: number): AnimationClip | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  const rec = raw as Record<string, unknown>;
+  const start = Number(rec.startFrame);
+  const end = Number(rec.endFrame);
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return null;
+  const hi = Math.max(0, Math.round(maxFrame));
+  let s = clamp(Math.round(start), 0, hi);
+  let e = clamp(Math.round(end), 0, hi);
+  if (s > e) [s, e] = [e, s];
+  const rawName = typeof rec.name === "string" ? rec.name.trim() : "";
+  return {
+    name: rawName ? rawName.slice(0, 60) : "Clipe",
+    startFrame: s,
+    endFrame: e,
+    loop: rec.loop === true,
+  };
+}
+
+/** Validates, clamps and sorts a raw clip list (frames clamp to the duration). */
+export function normalizeClips(raw: unknown, duration: number): AnimationClip[] {
+  if (!Array.isArray(raw)) return [];
+  const maxFrame = Math.max(0, Math.round(duration) - 1);
+  const out: AnimationClip[] = [];
+  for (const item of raw) {
+    const clip = normalizeClip(item, maxFrame);
+    if (clip) out.push(clip);
+  }
+  out.sort((a, b) => a.startFrame - b.startFrame || a.endFrame - b.endFrame);
+  return out;
+}
+
+/** Adds a clip (stored in a normalized, sorted form) and returns it. */
+export function addClip(doc: Doc, clip: AnimationClip): AnimationClip {
+  const maxFrame = doc.anim.duration - 1;
+  const normalized = normalizeClip(clip, maxFrame);
+  if (!normalized) throw new Error("addClip: clip inválido");
+  doc.anim.clips.push(normalized);
+  doc.anim.clips.sort((a, b) => a.startFrame - b.startFrame || a.endFrame - b.endFrame);
+  return normalized;
+}
+
+/** Removes the clip at `index` (in the sorted list) and returns it. */
+export function removeClip(doc: Doc, index: number): AnimationClip | null {
+  const i = Math.round(index);
+  if (i < 0 || i >= doc.anim.clips.length) return null;
+  return doc.anim.clips.splice(i, 1)[0];
+}
+
+/** Returns the clip at `index` (in the sorted list), or undefined. */
+export function getClip(doc: Doc, index: number): AnimationClip | undefined {
+  const i = Math.round(index);
+  return i >= 0 && i < doc.anim.clips.length ? doc.anim.clips[i] : undefined;
+}
+
+/** Returns the clip containing `frame` (inclusive), or undefined. */
+export function getClipAtFrame(doc: Doc, frame: number): AnimationClip | undefined {
+  return doc.anim.clips.find((c) => frame >= c.startFrame && frame <= c.endFrame);
 }
 
 /* -------------------------------------------------------------- queries */

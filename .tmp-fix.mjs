@@ -1,0 +1,10 @@
+import fs from "node:fs";
+const p = process.argv[2];
+let s = fs.readFileSync(p, "utf8");
+const old = '<Btn variant="solid\n            onClick={() => nextTutorialStep()}';
+const neu = '<Btn\n            variant="solid"\n            onClick={() => nextTutorialStep()}';
+const c = s.split(old).length - 1;
+if (c !== 1) throw new Error(`anchor matched ${c}x`);
+s = s.split(old).join(neu);
+fs.writeFileSync(p, s);
+console.log("ok");
