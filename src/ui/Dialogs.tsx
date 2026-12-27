@@ -258,9 +258,9 @@ function SaveAsDialog() {
 
 function Shortcut({ keys, label }: { keys: string[]; label: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-2 border-edge2 py-1.5 last:border-b-0">
+    <div className="flex items-center justify-between gap-3 border-b border-2 border-edge2 py-2 last:border-b-0">
       <span className="text-[11px] font-mono text-muted">{label}</span>
-      <span className="flex shrink-0 gap-1">
+      <span className="flex shrink-0 gap-2">
         {keys.map((k) => (
           <Kbd key={k}>{k}</Kbd>
         ))}
@@ -273,7 +273,7 @@ function ShortcutKeys({ token }: { token: string }) {
   const parts = describeShortcut(token);
   if (!parts) return <span className="text-[11px] font-mono text-dim">sem atalho</span>;
   return (
-    <span className="flex flex-wrap justify-end gap-1">
+    <span className="flex flex-wrap justify-end gap-1.5">
       {parts.split("+").map((k) => (
         <Kbd key={k}>{k}</Kbd>
       ))}
@@ -435,7 +435,7 @@ function HelpDialog() {
 
         <div>
           <Label className="mb-2">Atalhos</Label>
-          <div className="grid gap-x-8 md:grid-cols-2">
+          <div className="grid gap-x-8 gap-y-2 md:grid-cols-2">
             <div>
               {SHORTCUT_DEFS.filter((d) => d.group === "Ferramentas").map((d) => (
                 <Shortcut

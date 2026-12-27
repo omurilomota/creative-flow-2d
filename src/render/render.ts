@@ -561,6 +561,11 @@ function drawSceneNow(ctx: CanvasRenderingContext2D, p: SceneParams): void {
   if (contentChanged || viewChanged) {
     // Redesenho completo (clearRect + fundo + conteúdo + overlays).
     drawSceneFull(ctx, p);
+  } else if (p.draft) {
+    // Um rascunho de arrasto (círculo/retângulo/linha/seleção/osso) se move
+    // a cada evento do mouse. Redesenha tudo para apagar o preview anterior e
+    // não deixar rastro de linhas durante o arrasto.
+    drawSceneFull(ctx, p);
   } else {
     // Só os overlays mudaram: redesenha apenas eles sobre o conteúdo existente.
     drawOverlaysOnly(ctx, p);

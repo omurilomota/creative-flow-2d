@@ -105,7 +105,7 @@ export interface AppState {
   brushSize: number;
   pencilSize: number;
   eraserSize: number;
-  /** Tolerância (0-255) do balde de tinta e da varinha mágica. Padrão: 30. */
+  /** Tolerância (0-255) do balde de tinta e da varinha mágica. Padrão: 15. */
   floodFillTolerance: number;
   selection: Rect | null;
   activeLayerId: string | null;
@@ -153,7 +153,7 @@ function baseState(): AppState {
     brushSize: 10,
     pencilSize: 1,
     eraserSize: 16,
-    floodFillTolerance: 30,
+    floodFillTolerance: 15,
     selection: null,
     activeLayerId: null,
     activeBoneId: null,

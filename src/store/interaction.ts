@@ -443,6 +443,9 @@ function clampToDoc(p: Vec2): Vec2 {
 
 function beginSelect(p: Vec2): void {
   const st = getState();
+  // Iniciar uma nova seleção descarta qualquer seleção anterior, evitando
+  // que várias seleções fiquem ativas ao mesmo tempo.
+  st.selection = null;
   if (st.mode !== "rest") {
     toast("A seleção retangular é feita no modo Repouso. Volte ao repouso e tente de novo.", "warn");
     return;
@@ -451,7 +454,6 @@ function beginSelect(p: Vec2): void {
     toast("Selecione uma camada para recortar.", "warn");
     return;
   }
-  st.selection = null;
   const c = clampToDoc(p);
   g = { kind: "select", anchor: c, current: c };
   touch();
