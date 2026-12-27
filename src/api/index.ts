@@ -12,10 +12,11 @@
  *
  * O servidor escuta na porta 3001 por padrão (variável PORT).
  */
-import { createCanvas as nodeCreateCanvas } from "canvas";
+import { createCanvas as nodeCreateCanvas, Image as NodeImage } from "canvas";
 
 // ------------------------------------------------------------------ DOM shims
 
+// Node já tem Blob global desde v18; usamos diretamente.
 // document.createElement("canvas") é usado por src/render/raster.ts no bootstrap do store.
 if (typeof globalThis.document === "undefined") {
   (globalThis as unknown as { document?: unknown }).document = {
@@ -25,6 +26,23 @@ if (typeof globalThis.document === "undefined") {
     },
     body: { appendChild: () => undefined },
   } as unknown as Document;
+}
+
+// O pacote `canvas` não implementa HTMLCanvasElement.toBlob; adicionamos um shim
+// baseado em toDataURL + Buffer para que canvasToBlob (render/raster.ts) funcione.
+const nodeCanvasProto = Object.getPrototypeOf(nodeCreateCanvas(1, 1));
+if (typeof nodeCanvasProto.toBlob !== "function") {
+  nodeCanvasProto.toBlob = function (callback: (blob: Blob) => void, mimeType = "image/png"): void {
+    const url = this.toDataURL(mimeType);
+    const base64 = url.split(",")[1];
+    const buf = Buffer.from(base64, "base64");
+    callback(new Blob([buf], { type: mimeType }));
+  };
+}
+
+// Image é usado por loadImageFromDataURL / loadImageFile (render/raster.ts).
+if (typeof globalThis.Image === "undefined") {
+  (globalThis as unknown as { Image?: unknown }).Image = NodeImage;
 }
 
 // window é consultado pelo store (toast, autossave, etc.).

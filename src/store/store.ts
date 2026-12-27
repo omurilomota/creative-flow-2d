@@ -4,8 +4,8 @@
  * a raster canvas is cloned before it is modified, so snapshots stay intact.
  */
 import { useSyncExternalStore } from "react";
-import type { AnimationClip, Doc, Easing, Pose, RasterId, Rect } from "../model/types";
-import { DEFAULT_EASING, isEasing, LIMITS } from "../model/types";
+import type { AnimationClip, Bone, Doc, Easing, Key, Pose, RasterId, Rect } from "../model/types";
+import { DEFAULT_EASING, EASINGS, isEasing, LIMITS, ZERO_POSE } from "../model/types";
 import * as D from "../model/document";
 import {
   defaultModeForStep,
@@ -14,6 +14,7 @@ import {
   type ToolId,
 } from "../model/flow";
 import type { EditMode } from "../model/renderPlan";
+import { buildLayerMatrices } from "../model/renderPlan";
 import {
   assignShortcut,
   DEFAULT_SHORTCUTS,
@@ -21,7 +22,7 @@ import {
   type ShortcutAction,
   type ShortcutMap,
 } from "../model/shortcuts";
-import { poseAtFrame, sampleTrack } from "../model/transform";
+import { apply, IDENTITY, invert, poseAtFrame, sampleTrack } from "../model/transform";
 import { buildDemoDoc, type DemoVariant } from "../model/demo";
 import {
   PROJECT_FORMAT,
@@ -105,7 +106,7 @@ export interface AppState {
   brushSize: number;
   pencilSize: number;
   eraserSize: number;
-  /** Tolerância (0-255) do balde de tinta e da varinha mágica. Padrão: 15. */
+  /** Tolerância (0-255) do balde de tinta e da varinha mágica. Padrão: 5. */
   floodFillTolerance: number;
   selection: Rect | null;
   activeLayerId: string | null;
@@ -153,7 +154,7 @@ function baseState(): AppState {
     brushSize: 10,
     pencilSize: 1,
     eraserSize: 16,
-    floodFillTolerance: 15,
+    floodFillTolerance: 5,
     selection: null,
     activeLayerId: null,
     activeBoneId: null,
@@ -221,18 +222,10 @@ function bootstrap(): AppState {
       toast("Projeto salvo encontrado — restaurando do autossave…");
       return st;
     }
-    const doc = buildDemoDoc("rigged");
-    const rasters: RasterMap = new Map();
-    paintDemoRasters(doc, rasters);
-    st.doc = doc;
-    st.rasters = rasters;
-    st.step = "anim";
-    st.mode = "anim";
-    st.tool = defaultToolForStep("anim");
-    st.timelineOpen = true;
-    st.activeLayerId = topLayerId(doc);
-    st.activeBoneId = doc.bones[0]?.id ?? null;
-    st.frame = 6;
+    // Abre com documento vazio (apenas uma camada em branco). O usuário carrega
+    // exemplos pelo menu "Exemplos" se quiser.
+    const doc = D.createDoc({ name: "Sem título", width: 512, height: 512 });
+    D.insertLayer(doc, D.newLayer("Camada 1"));
   } catch {
     // If the environment has no canvas support we still start with a valid doc.
   }
@@ -908,6 +901,26 @@ function gatherProjectRasters(): Record<RasterId, SavedRaster> {
   return out;
 }
 
+/** Informação resumida de um raster do mapa de rasters. */
+export interface RasterInfo {
+  id: RasterId;
+  width: number;
+  height: number;
+  /** True quando o raster é referenciado por alguma camada/cel do documento. */
+  referenced: boolean;
+}
+
+/** Lista todos os rasters carregados no documento atual. */
+export function getRastersInfo(): RasterInfo[] {
+  const doc = s.doc;
+  const referenced = D.collectRasterIds(doc);
+  const out: RasterInfo[] = [];
+  for (const [id, canvas] of s.rasters) {
+    out.push({ id, width: canvas.width, height: canvas.height, referenced: referenced.has(id) });
+  }
+  return out;
+}
+
 /** Formatos suportados por "Salvar como". */
 export type SaveFormat = "json" | "zip";
 
@@ -1326,6 +1339,34 @@ export async function importImageFile(file: File): Promise<void> {
   } catch {
     toast("Não foi possível abrir este arquivo como imagem.", "warn");
   }
+}
+
+/**
+ * Importa uma PNG a partir de um data URL, cria um raster e uma nova camada.
+ * Usado pela API REST (não depende de `File` do navegador).
+ */
+export interface ImportedImage {
+  rasterId: string;
+  layerId: string;
+  layerName: string;
+}
+
+export async function importImageFromDataUrl(dataUrl: string, name?: string): Promise<ImportedImage> {
+  const img = await loadImageFromDataURL(dataUrl);
+  const doc = s.doc;
+  pushHistory();
+  const canvas = createCanvas(doc.width, doc.height);
+  ctx2d(canvas).drawImage(img, Math.round((doc.width - img.naturalWidth) / 2), Math.round((doc.height - img.naturalHeight) / 2));
+  const rasterId = D.uid("img");
+  s.rasters.set(rasterId, canvas);
+  const base = (name || "Imagem").replace(/\.[^.]+$/, "").slice(0, 40) || "Imagem";
+  const layer = D.newLayer(D.uniqueLayerName(doc, base), { image: rasterId });
+  const at = s.activeLayerId ? D.layerIndex(doc, s.activeLayerId) + 1 : doc.layers.length;
+  D.insertLayer(doc, layer, at);
+  s.activeLayerId = layer.id;
+  touch();
+  scheduleAutoSave();
+  return { rasterId, layerId: layer.id, layerName: layer.name };
 }
 
 export function applyDocSize(width: number, height: number): void {
@@ -1972,7 +2013,11 @@ export async function exportSequence(): Promise<void> {
  *   e anima a propriedade `region` com os retângulos do JSON, reproduzindo a animação
  *   no FPS e loop informados. Compatível com a API oficial do Godot 4.x.
  */
-export async function exportGodotZip(): Promise<void> {
+/**
+ * Constrói o pacote Godot (ZIP sem compressão) e devolve os bytes.
+ * Sem download e sem toast: adequado para uso por uma API REST externa.
+ */
+export async function exportGodotZipData(): Promise<Uint8Array | null> {
   try {
     const doc = s.doc;
     const cfg = resolveExportCfg();
@@ -2029,9 +2074,19 @@ export async function exportGodotZip(): Promise<void> {
       { name: jsonName, data: new TextEncoder().encode(jsonText) },
       { name: gdName, data: new TextEncoder().encode(gdText) },
     ];
-    const zip = buildZip(entries);
-    downloadBlob(new Blob([zip], { type: "application/zip" }), `${base}_godot.zip`);
-    toast(`Pacote Godot exportado: ${pngName}, ${jsonName} e ${gdName} em .zip.`);
+    return buildZip(entries);
+  } catch {
+    return null;
+  }
+}
+
+export async function exportGodotZip(): Promise<void> {
+  try {
+    const zip = await exportGodotZipData();
+    if (!zip) throw new Error("Não foi possível gerar o pacote Godot.");
+    const base = sanitizeBaseName(s.doc.name);
+    downloadBlob(new Blob([zip as any], { type: "application/zip" }), `${base}_godot.zip`);
+    toast(`Pacote Godot exportado: ${base}_godot.zip.`);
   } catch {
     toast("Não foi possível exportar o pacote Godot.", "warn");
   }
@@ -2087,5 +2142,635 @@ func _apply_frame() -> void:
 \tif frames_data.is_empty(): return
 \tsprite.region_rect = frames_data[current]
 `;
+}
+
+/* ================================================================ MCP */
+/* Funções expostas para o servidor MCP (src/mcp/server.ts).
+ *
+ * Recebem e devolvem apenas dados puros (JSON). Nunca baixam arquivos, não
+ * usam `toast` nem `download*` (só fazem sentido no navegador) e são seguras
+ * de chamar fora do DOM (ex.: `scheduleAutoSave` e `clearAutoSave` são no-ops
+ * sem `window`). As operações que mutam o estado empurram histórico e tocam a
+ * store para que a UI reaja. */
+
+export interface McpLayerSummary {
+  id: string;
+  name: string;
+  visible: boolean;
+  locked: boolean;
+  isPart: boolean;
+  boneId: string | null;
+  pivot: { x: number; y: number } | null;
+  image: RasterId | null;
+  celCount: number;
+}
+
+export interface McpBoneSummary {
+  id: string;
+  name: string;
+  parentId: string | null;
+  x: number;
+  y: number;
+  rotation: number;
+  length: number;
+}
+
+export interface McpDocState {
+  ok: true;
+  name: string;
+  width: number;
+  height: number;
+  version: number;
+  layers: McpLayerSummary[];
+  bones: McpBoneSummary[];
+  frame: number;
+  fps: number;
+  duration: number;
+  loop: boolean;
+  mode: EditMode;
+  step: StepId;
+  playing: boolean;
+  activeLayerId: string | null;
+  activeBoneId: string | null;
+  animatedFrames: number[];
+  trackCount: number;
+  keyCount: number;
+  rasterCount: number;
+}
+
+/** Estado atual do documento, estruturado para consumo por agentes de IA. */
+export function mcpGetDocumentState(): McpDocState {
+  const st = getState();
+  const doc = s.doc;
+  const layers: McpLayerSummary[] = doc.layers.map((l) => ({
+    id: l.id,
+    name: l.name,
+    visible: l.visible,
+    locked: l.locked,
+    isPart: l.isPart,
+    boneId: l.boneId,
+    pivot: l.pivot ? { x: l.pivot.x, y: l.pivot.y } : null,
+    image: l.image,
+    celCount: Object.keys(l.cels).length,
+  }));
+  const bones: McpBoneSummary[] = doc.bones.map((b) => ({
+    id: b.id,
+    name: b.name,
+    parentId: b.parentId,
+    x: b.x,
+    y: b.y,
+    rotation: b.rotation,
+    length: b.length,
+  }));
+  const keyCount = doc.anim.tracks.reduce((a, t) => a + t.keys.length, 0);
+  return {
+    ok: true,
+    name: doc.name,
+    width: doc.width,
+    height: doc.height,
+    version: doc.version,
+    layers,
+    bones,
+    frame: st.frame,
+    fps: doc.anim.fps,
+    duration: doc.anim.duration,
+    loop: doc.anim.loop,
+    mode: st.mode,
+    step: st.step,
+    playing: st.playing,
+    activeLayerId: st.activeLayerId,
+    activeBoneId: st.activeBoneId,
+    animatedFrames: D.animatedFrames(doc),
+    trackCount: doc.anim.tracks.length,
+    keyCount,
+    rasterCount: st.rasters.size,
+  };
+}
+
+export interface McpCreateLayerResult {
+  ok: true;
+  id: string;
+  name: string;
+  index: number;
+}
+
+/** Cria uma nova camada com o nome informado (retorna id, nome e índice). */
+export function mcpCreateLayer(name: string): McpCreateLayerResult {
+  const clean = (name || "").trim();
+  if (!clean) throw new Error("O nome da camada é obrigatório.");
+  pushHistory();
+  const doc = s.doc;
+  const layer = D.newLayer(clean);
+  const at = s.activeLayerId ? D.layerIndex(doc, s.activeLayerId) + 1 : doc.layers.length;
+  D.insertLayer(doc, layer, at);
+  // garante um raster base para a camada
+  if (!layer.image && !D.celModeOf(layer)) {
+    const id = D.uid("img");
+    s.rasters.set(id, createCanvas(doc.width, doc.height));
+    layer.image = id;
+  }
+  s.activeLayerId = layer.id;
+  touch();
+  scheduleAutoSave();
+  return { ok: true, id: layer.id, name: layer.name, index: at };
+}
+
+export type McpStrokeKind = "brush" | "pencil" | "eraser" | "line" | "rect" | "circle";
+
+export interface McpStrokeParams {
+  /** Camada alvo (padrão: camada ativa). */
+  layerId?: string;
+  /** Quadro alvo (padrão: quadro atual). */
+  frame?: number;
+  kind: McpStrokeKind;
+  /** Pontos do traço. brush/pencil/lápis: caminho; line/rect/circle: dois pontos (início, fim). */
+  points: { x: number; y: number }[];
+  color?: string;
+  size?: number;
+}
+
+export interface McpDrawStrokeResult {
+  ok: true;
+  layerId: string;
+  frame: number;
+  kind: McpStrokeKind;
+  rasterId: RasterId | null;
+  pointCount: number;
+}
+
+/** Desenha um traço (pincel, lápis, borracha, linha, retângulo ou círculo) em uma camada. */
+export function mcpDrawStroke(params: McpStrokeParams): McpDrawStrokeResult {
+  const st = getState();
+  const doc = s.doc;
+  const frame = D.clampFrame(params.frame ?? st.frame, doc);
+  const layerId = params.layerId ?? st.activeLayerId;
+  if (!layerId) {
+    throw new Error("Nenhuma camada ativa e nenhuma layerId informada.");
+  }
+  const layer = D.findLayer(doc, layerId);
+  if (!layer) throw new Error(`Camada não encontrada: ${layerId}`);
+  if (layer.locked) throw new Error(`Camada “${layer.name}” está bloqueada.`);
+  if (!layer.visible) throw new Error(`Camada “${layer.name}” está oculta.`);
+  if (!params.kind) throw new Error("O tipo de traço (kind) é obrigatório.");
+  if (!Array.isArray(params.points) || params.points.length === 0) {
+    throw new Error("points deve ser um array não vazio de {x, y}.");
+  }
+  for (const pt of params.points) {
+    if (!pt || typeof pt.x !== "number" || typeof pt.y !== "number" || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) {
+      throw new Error("Cada ponto de points deve ter x e y numéricos finitos.");
+    }
+  }
+
+  const color = params.color ?? st.color;
+  const size = Math.max(
+    1,
+    Math.round(params.size ?? (params.kind === "pencil" ? st.pencilSize : st.brushSize)),
+  );
+
+  pushHistory();
+
+  // Copy-on-write: canvas exclusivo para o raster ativo da camada neste quadro.
+  let canvas: HTMLCanvasElement;
+  if (D.celModeOf(layer)) {
+    const exactId = layer.cels[String(frame)];
+    const existing = exactId ? st.rasters.get(exactId) : undefined;
+    if (exactId && existing) {
+      canvas = cloneCanvas(existing);
+      st.rasters.set(exactId, canvas);
+    } else {
+      const held = D.activeRasterOf(layer, frame).rasterId;
+      const baseId = held ?? layer.image;
+      const base = baseId ? st.rasters.get(baseId) : undefined;
+      canvas = createCanvas(doc.width, doc.height);
+      if (base) ctx2d(canvas).drawImage(base, 0, 0);
+      const id = D.uid("cel");
+      st.rasters.set(id, canvas);
+      layer.cels[String(frame)] = id;
+    }
+  } else if (layer.image) {
+    const existing = st.rasters.get(layer.image);
+    if (existing) {
+      canvas = cloneCanvas(existing);
+      st.rasters.set(layer.image, canvas);
+    } else {
+      canvas = createCanvas(doc.width, doc.height);
+      st.rasters.set(layer.image, canvas);
+    }
+  } else {
+    canvas = createCanvas(doc.width, doc.height);
+    const id = D.uid("img");
+    st.rasters.set(id, canvas);
+    layer.image = id;
+  }
+
+  const ctx = ctx2d(canvas);
+  const matrix = buildLayerMatrices(doc, frame, st.mode).get(layer.id);
+  const inv = matrix ? (invert(matrix) ?? IDENTITY) : IDENTITY;
+  const toLocal = (p: { x: number; y: number }): { x: number; y: number } => apply(inv, p);
+
+  const local = params.points.map(toLocal);
+
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalCompositeOperation = params.kind === "eraser" ? "destination-out" : "source-over";
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = size;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  if (params.kind === "line" && local.length >= 2) {
+    ctx.beginPath();
+    ctx.moveTo(local[0].x, local[0].y);
+    ctx.lineTo(local[1].x, local[1].y);
+    ctx.stroke();
+  } else if (params.kind === "rect" && local.length >= 2) {
+    const a = local[0];
+    const b = local[1];
+    ctx.beginPath();
+    ctx.rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+    ctx.stroke();
+  } else if (params.kind === "circle" && local.length >= 2) {
+    const a = local[0];
+    const b = local[1];
+    const cx = (a.x + b.x) / 2;
+    const cy = (a.y + b.y) / 2;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, Math.max(Math.abs(b.x - a.x) / 2, 0.5), Math.max(Math.abs(b.y - a.y) / 2, 0.5), 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else {
+    // brush / pencil: percorre o caminho e faz um ponto inicial (não fica furado em um ponto só).
+    ctx.beginPath();
+    if (local.length > 0) {
+      ctx.moveTo(local[0].x, local[0].y);
+      for (let i = 1; i < local.length; i++) ctx.lineTo(local[i].x, local[i].y);
+    }
+    ctx.stroke();
+    if (local.length > 0) {
+      const p = local[0];
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, Math.max(size / 2, 0.5), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+
+  const rasterId = D.activeRasterOf(layer, frame).rasterId ?? layer.image ?? null;
+  touch();
+  scheduleAutoSave();
+  return { ok: true, layerId, frame, kind: params.kind, rasterId, pointCount: params.points.length };
+}
+
+export interface McpCreateBoneParams {
+  name?: string;
+  x: number;
+  y: number;
+  rotation?: number;
+  length?: number;
+  parentId?: string | null;
+}
+
+export interface McpCreateBoneResult {
+  ok: true;
+  bone: Bone;
+}
+
+/** Cria um osso com origem (x, y), rotação, comprimento e pai opcional. */
+export function mcpCreateBone(params: McpCreateBoneParams): McpCreateBoneResult {
+  const doc = s.doc;
+  if (typeof params.x !== "number" || !Number.isFinite(params.x)) {
+    throw new Error("O parâmetro 'x' (número) é obrigatório.");
+  }
+  if (typeof params.y !== "number" || !Number.isFinite(params.y)) {
+    throw new Error("O parâmetro 'y' (número) é obrigatório.");
+  }
+  if (params.parentId !== undefined && params.parentId !== null && !D.findBone(doc, params.parentId)) {
+    throw new Error(`Osso pai não encontrado: ${params.parentId}`);
+  }
+  pushHistory();
+  const bone = D.newBone(params.name ?? D.nextBoneName(doc), {
+    parentId: params.parentId ?? null,
+    x: Math.round(params.x * 100) / 100,
+    y: Math.round(params.y * 100) / 100,
+    rotation: Number.isFinite(params.rotation) ? params.rotation : 0,
+    length: Math.max(4, Math.min(LIMITS.maxSize, typeof params.length === "number" && Number.isFinite(params.length) ? params.length : 80)),
+  });
+  D.insertBone(doc, bone);
+  touch();
+  scheduleAutoSave();
+  return { ok: true, bone };
+}
+
+export interface McpBindLayerToBoneResult {
+  ok: true;
+  layerId: string;
+  boneId: string | null;
+}
+
+/** Vincula (ou desvincula, passando null) uma camada a um osso. */
+export function mcpBindLayerToBone(layerId: string, boneId: string | null): McpBindLayerToBoneResult {
+  const doc = s.doc;
+  const layer = D.findLayer(doc, layerId);
+  if (!layer) throw new Error(`Camada não encontrada: ${layerId}`);
+  if (boneId !== null && !D.findBone(doc, boneId)) throw new Error(`Osso não encontrado: ${boneId}`);
+  if (layer.boneId === boneId) return { ok: true, layerId, boneId: layer.boneId };
+  pushHistory();
+  D.bindLayer(doc, layerId, boneId);
+  touch();
+  scheduleAutoSave();
+  return { ok: true, layerId, boneId: layer.boneId };
+}
+
+export interface McpPoseChannel {
+  dx?: number;
+  dy?: number;
+  rotation?: number;
+  scaleX?: number;
+  scaleY?: number;
+}
+
+export interface McpSetKeyframeParams {
+  boneId: string;
+  frame: number;
+  pose: McpPoseChannel;
+  easing?: Easing;
+}
+
+export interface McpSetKeyframeResult {
+  ok: true;
+  boneId: string;
+  frame: number;
+  key: Key;
+}
+
+/** Grava uma chave de pose em um quadro específico para um osso (modo Animação). */
+export function mcpSetKeyframe(params: McpSetKeyframeParams): McpSetKeyframeResult {
+  const st = getState();
+  const doc = s.doc;
+  if (!D.findBone(doc, params.boneId)) throw new Error(`Osso não encontrado: ${params.boneId}`);
+  if (typeof params.frame !== "number" || !Number.isFinite(params.frame)) {
+    throw new Error("O parâmetro 'frame' (número) é obrigatório.");
+  }
+  if (!params.pose || typeof params.pose !== "object" || Array.isArray(params.pose)) {
+    throw new Error("O parâmetro 'pose' (objeto) é obrigatório.");
+  }
+  const pose = params.pose as McpPoseChannel;
+  for (const ch of ["dx", "dy", "rotation", "scaleX", "scaleY"] as const) {
+    const v = pose[ch];
+    if (v !== undefined && (typeof v !== "number" || !Number.isFinite(v))) {
+      throw new Error(`pose.${ch} deve ser um número.`);
+    }
+  }
+  if (params.easing !== undefined && !isEasing(params.easing)) {
+    throw new Error(`easing inválido: ${params.easing}. Use: ${EASINGS.join(", ")}.`);
+  }
+
+  const frame = D.clampFrame(params.frame, doc);
+  if (st.mode !== "anim") setMode("anim");
+  setFrame(frame);
+  const fullPose: Pose = { ...ZERO_POSE, ...pose };
+  const easing = params.easing ?? DEFAULT_EASING;
+  pushHistory();
+  const key = D.upsertKey(doc, params.boneId, frame, fullPose, easing);
+  if (!key) throw new Error(`Não foi possível criar a chave no osso ${params.boneId}.`);
+  touch();
+  scheduleAutoSave();
+  return { ok: true, boneId: params.boneId, frame, key };
+}
+
+export interface McpLoadProjectResult {
+  ok: true;
+  name: string;
+  width: number;
+  height: number;
+  layers: number;
+  bones: number;
+  tracks: number;
+  step: StepId;
+  frame: number;
+}
+
+export type McpLoadProjectOut =
+  | { ok: true; name: string; width: number; height: number; layers: number; bones: number; tracks: number; step: StepId; frame: number }
+  | { ok: false; error: string };
+
+/** Carrega um projeto .cflow.json (texto JSON ou objeto já parseado). */
+export async function mcpLoadProject(project: string | ProjectFile): Promise<McpLoadProjectOut> {
+  try {
+    let raw: ProjectFile;
+    if (typeof project === "string") {
+      raw = JSON.parse(project) as ProjectFile;
+    } else {
+      raw = project;
+    }
+    if (!raw || typeof raw !== "object" || raw.format !== PROJECT_FORMAT) {
+      return { ok: false, error: "Arquivo não é um projeto Creative Flow 2D válido (campo 'format' ausente)." };
+    }
+    const doc = normalizeDoc(raw.doc);
+    if (!doc) return { ok: false, error: "Documento inválido: não foi possível normalizar." };
+    clearAutoSave();
+    const rasters: RasterMap = new Map();
+    for (const [id, saved] of Object.entries(raw.rasters ?? {})) {
+      if (!saved || typeof saved.png !== "string") continue;
+      try {
+        const img = await loadImageFromDataURL(saved.png);
+        const canvas = createCanvas(doc.width, doc.height);
+        ctx2d(canvas).drawImage(img, saved.x ?? 0, saved.y ?? 0);
+        rasters.set(id, canvas);
+      } catch {
+        // raster corrompido: mantém placeholder vazio
+      }
+    }
+    for (const id of D.collectRasterIds(doc)) {
+      if (!rasters.has(id)) rasters.set(id, createCanvas(doc.width, doc.height));
+    }
+    const startStep: StepId =
+      doc.bones.length > 0 ? "anim" : doc.anim.tracks.length > 0 ? "anim" : doc.layers.length > 1 ? "layers" : "art";
+    resetForProject(doc, rasters, startStep, 0);
+    return {
+      ok: true,
+      name: doc.name,
+      width: doc.width,
+      height: doc.height,
+      layers: doc.layers.length,
+      bones: doc.bones.length,
+      tracks: doc.anim.tracks.length,
+      step: startStep,
+      frame: 0,
+    };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+export interface McpExportProjectParams {
+  format: ExportKind;
+  frame?: number;
+  scale?: number;
+  columns?: number;
+  padding?: number;
+  trim?: boolean;
+}
+
+export type McpExportProjectOut =
+  | {
+      ok: true;
+      kind: ExportKind;
+      fileName: string;
+      mime: string;
+      dataUrl: string;
+      byteLength: number;
+      width: number;
+      height: number;
+      frameCount?: number;
+      frames?: { index: number; x: number; y: number; w: number; h: number }[];
+    }
+  | { ok: false; error: string };
+
+/**
+ * Exporta o projeto para PNG, spritesheet, sequência ou pacote Godot.
+ * Devolve o arquivo como data URL (base64) em vez de baixar, para que o
+ * servidor MCP possa retornar o conteúdo ao agente via JSON-RPC.
+ */
+export async function mcpExportProject(params: McpExportProjectParams): Promise<McpExportProjectOut> {
+  const st = getState();
+  const doc = s.doc;
+  const scale =
+    typeof params.scale === "number" && Number.isFinite(params.scale) && params.scale > 0
+      ? params.scale
+      : st.exportCfg.scale;
+  const base = sanitizeBaseName(doc.name);
+  const bytesToBase64 = (bytes: Uint8Array): string => {
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  };
+
+  try {
+    if (params.format === "png") {
+      const frame = D.clampFrame(params.frame ?? st.frame, doc);
+      const canvas = renderFrameToCanvas(doc, st.rasters, frame, { scale });
+      return {
+        ok: true,
+        kind: "png",
+        fileName: `${base}_frame_${String(frame).padStart(4, "0")}.png`,
+        mime: "image/png",
+        dataUrl: canvas.toDataURL("image/png"),
+        byteLength: 0,
+        width: canvas.width,
+        height: canvas.height,
+        frameCount: 1,
+      };
+    }
+    if (params.format === "sheet" || params.format === "godot") {
+      const columns = Math.max(1, Math.round(params.columns ?? (st.exportCfg.columnsAuto ? autoColumns(doc.anim.duration) : st.exportCfg.columns)));
+      const padding = Math.max(0, Math.round(params.padding ?? st.exportCfg.padding));
+      const trim = params.trim ?? st.exportCfg.trim;
+      let canvas: HTMLCanvasElement;
+      let layout: SheetLayout;
+      let frameSizes: { w: number; h: number }[];
+      if (trim) {
+        const t = renderTrimmedSheet(doc, st.rasters, { columns, padding, scale });
+        canvas = t.canvas;
+        layout = t.layout;
+        frameSizes = t.frames.map((fr) => ({ w: fr.bounds?.w ?? 1, h: fr.bounds?.h ?? 1 }));
+      } else {
+        const r = renderSheetToCanvas(doc, st.rasters, { columns, padding, scale, frameCount: doc.anim.duration });
+        canvas = r.canvas;
+        layout = r.layout;
+        frameSizes = layout.placements.map((pl) => ({ w: pl.w, h: pl.h }));
+      }
+      const frames = layout.placements.map((pl, i) => ({
+        index: pl.frame,
+        x: pl.x,
+        y: pl.y,
+        w: frameSizes[i].w,
+        h: frameSizes[i].h,
+      }));
+
+      if (params.format === "sheet") {
+        return {
+          ok: true,
+          kind: "sheet",
+          fileName: `${base}_sheet.png`,
+          mime: "image/png",
+          dataUrl: canvas.toDataURL("image/png"),
+          byteLength: 0,
+          width: canvas.width,
+          height: canvas.height,
+          frameCount: layout.placements.length,
+          frames,
+        };
+      }
+
+      // Godot: sheet + meta JSON + GDScript num ZIP (sem compressão).
+      const pngName = `${base}_godot_sheet.png`;
+      const jsonName = `${base}_godot.json`;
+      const gdName = `${base}_godot.gd`;
+      const pngBlob = await canvasToBlob(canvas);
+      const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
+      const meta = {
+        format: "creativeflow2d-spritesheet",
+        version: 1,
+        image: pngName,
+        sheet: { width: layout.sheetW, height: layout.sheetH, columns: layout.cols, rows: layout.rows, padding: layout.padding },
+        frame: { width: layout.frameW, height: layout.frameH },
+        animation: { fps: doc.anim.fps, frames: layout.placements.length, loop: doc.anim.loop },
+        frames,
+      };
+      const jsonText = JSON.stringify(meta, null, 2);
+      const gdText = buildGodotScript(pngName, doc.anim.fps, doc.anim.loop, layout.placements);
+      const entries = [
+        { name: pngName, data: pngBytes },
+        { name: jsonName, data: new TextEncoder().encode(jsonText) },
+        { name: gdName, data: new TextEncoder().encode(gdText) },
+      ];
+      const zip = buildZip(entries);
+      return {
+        ok: true,
+        kind: "godot",
+        fileName: `${base}_godot.zip`,
+        mime: "application/zip",
+        dataUrl: `data:application/zip;base64,${bytesToBase64(zip)}`,
+        byteLength: zip.length,
+        width: canvas.width,
+        height: canvas.height,
+        frameCount: layout.placements.length,
+        frames,
+      };
+    }
+    if (params.format === "sequence") {
+      const total = Math.max(1, Math.floor(doc.anim.duration));
+      const entries: { name: string; data: Uint8Array }[] = [];
+      for (let f = 0; f < total; f++) {
+        const canvas = renderFrameToCanvas(doc, st.rasters, f, { scale });
+        const blob = await canvasToBlob(canvas);
+        entries.push({ name: frameFileName(f, total), data: new Uint8Array(await blob.arrayBuffer()) });
+      }
+      const zip = buildZip(entries);
+      return {
+        ok: true,
+        kind: "sequence",
+        fileName: `${base}_frames.zip`,
+        mime: "application/zip",
+        dataUrl: `data:application/zip;base64,${bytesToBase64(zip)}`,
+        byteLength: zip.length,
+        width: Math.max(1, Math.round(doc.width * scale)),
+        height: Math.max(1, Math.round(doc.height * scale)),
+        frameCount: total,
+        frames: entries.map((_, i) => ({
+          index: i,
+          x: 0,
+          y: 0,
+          w: Math.max(1, Math.round(doc.width * scale)),
+          h: Math.max(1, Math.round(doc.height * scale)),
+        })),
+      };
+    }
+    return { ok: false, error: `Formato de exportação não suportado: ${params.format}` };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
 }
 
