@@ -93,6 +93,12 @@ export default function App() {
       // Atalhos configuráveis: o mapa do store é a única fonte da verdade.
       const token = shortcutTokenFromEvent(e);
       if (!token) return;
+      // Alias fixo herdado da versão anterior (Ctrl+Y também refaz).
+      if (token === "ctrl+y") {
+        e.preventDefault();
+        redo();
+        return;
+      }
       const action = actionForToken(getState().shortcuts, token);
       if (!action) return;
       if (TOOL_ACTIONS.includes(action)) {
