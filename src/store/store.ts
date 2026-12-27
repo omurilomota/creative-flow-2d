@@ -1390,6 +1390,93 @@ export function applyDocSize(width: number, height: number): void {
   toast(`Documento redimensionado para ${w}×${h} (arte ancorada no canto superior esquerdo).`);
 }
 
+/* ------------------------------------------------------- mover / girar camada */
+
+/**
+ * Move o desenho da camada no quadro atual por (dx, dy) em pixels do documento.
+ * Recria o raster da camada (imagem base ou cel do quadro) deslocado.
+ */
+export function moveLayer(layerId: string, dx: number, dy: number): void {
+  const st = getState();
+  const doc = st.doc;
+  const layer = D.findLayer(doc, layerId);
+  if (!layer) return;
+  if (layer.locked) {
+    toast(`A camada “${layer.name}” está bloqueada.`, "warn");
+    return;
+  }
+  if (!layer.visible) {
+    toast(`A camada “${layer.name}” está oculta.`, "warn");
+    return;
+  }
+  const active = D.activeRasterOf(layer, st.frame);
+  const src = active.rasterId ? st.rasters.get(active.rasterId) : undefined;
+  if (!active.rasterId || !src) {
+    toast("A camada selecionada não tem desenho neste quadro.", "warn");
+    return;
+  }
+  const ix = Math.round(dx);
+  const iy = Math.round(dy);
+  if (ix === 0 && iy === 0) return;
+  pushHistory();
+  const clone = cloneCanvas(src);
+  const work = createCanvas(doc.width, doc.height);
+  ctx2d(work).drawImage(clone, ix, iy);
+  s.rasters.set(active.rasterId, work);
+  touch();
+  scheduleAutoSave();
+  toast(`Camada “${layer.name}” movida (${ix}, ${iy}) — Ctrl+Z para desfazer.`);
+}
+
+/**
+ * Rotaciona o desenho da camada no quadro atual em torno do seu pivô (ou do
+ * centro do documento quando a camada não tem pivô definido).
+ * `angleDeg` é o ângulo em graus (positivo = anti-horário).
+ */
+export function rotateLayer(layerId: string, angleDeg: number): void {
+  const st = getState();
+  const doc = st.doc;
+  const layer = D.findLayer(doc, layerId);
+  if (!layer) return;
+  if (layer.locked) {
+    toast(`A camada “${layer.name}” está bloqueada.`, "warn");
+    return;
+  }
+  if (!layer.visible) {
+    toast(`A camada “${layer.name}” está oculta.`, "warn");
+    return;
+  }
+  const active = D.activeRasterOf(layer, st.frame);
+  const src = active.rasterId ? st.rasters.get(active.rasterId) : undefined;
+  if (!active.rasterId || !src) {
+    toast("A camada selecionada não tem desenho neste quadro.", "warn");
+    return;
+  }
+  const deg = Math.round(angleDeg);
+  if (deg === 0) return;
+  const rad = (deg * Math.PI) / 180;
+  // Ponto de rotação em espaço do documento: pivô da camada (transformado pela
+  // matriz de osso, se houver) ou centro do documento como fallback.
+  const matrix = buildLayerMatrices(doc, st.frame, st.mode).get(layer.id) ?? IDENTITY;
+  const center = layer.pivot ? apply(matrix, layer.pivot) : { x: doc.width / 2, y: doc.height / 2 };
+  pushHistory();
+  const clone = cloneCanvas(src);
+  const work = createCanvas(doc.width, doc.height);
+  const ctx = ctx2d(work);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.translate(center.x, center.y);
+  ctx.rotate(rad);
+  ctx.translate(-center.x, -center.y);
+  ctx.drawImage(clone, 0, 0);
+  ctx.restore();
+  s.rasters.set(active.rasterId, work);
+  touch();
+  scheduleAutoSave();
+  toast(`Camada “${layer.name}” rotacionada ${deg}° — Ctrl+Z para desfazer.`);
+}
+
 /* --------------------------------------------------------------- bones */
 
 export function deleteBone(boneId: string): void {

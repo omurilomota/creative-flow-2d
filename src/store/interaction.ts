@@ -21,7 +21,7 @@ import {
 import { buildLayerMatrices, type EditMode } from "../model/renderPlan";
 import { cloneCanvas, createCanvas, ctx2d } from "../render/raster";
 import type { SceneDraft } from "../render/render";
-import { getState, pushHistory, scheduleAutoSave, setColor, setTool, toast, touch } from "./store";
+import { getState, moveLayer, pushHistory, rotateLayer, scheduleAutoSave, setColor, setTool, toast, touch } from "./store";
 
 interface StrokeGesture {
   kind: "stroke";
@@ -76,13 +76,32 @@ interface ShapeGesture {
   current: Vec2;
 }
 
+interface LayerMoveGesture {
+  kind: "moveLayer";
+  layerId: string;
+  start: Vec2;
+  current: Vec2;
+}
+
+interface LayerRotateGesture {
+  kind: "rotateLayer";
+  layerId: string;
+  start: Vec2;
+  current: Vec2;
+  center: Vec2;
+  startAngle: number;
+  currentAngle: number;
+}
+
 type Gesture =
   | StrokeGesture
   | SelectGesture
   | BoneCreateGesture
   | BoneDragGesture
   | PivotGesture
-  | ShapeGesture;
+  | ShapeGesture
+  | LayerMoveGesture
+  | LayerRotateGesture;
 
 let g: Gesture | null = null;
 
@@ -101,6 +120,10 @@ export function getDraft(): SceneDraft | null {
 /* ---------------------------------------------------------------- entry */
 
 export function beginToolGesture(p: Vec2): void {
+  // Não inicia um novo gesto enquanto outro já estiver ativo. Isso evita
+  // gestos duplicados (ex.: pointerdown duplo sem pointerup entre eles), que
+  // fariam pushHistory ser chamado mais de uma vez por um único arrasto de osso.
+  if (g !== null) return;
   const st = getState();
   switch (st.tool) {
     case "brush":
@@ -130,6 +153,12 @@ export function beginToolGesture(p: Vec2): void {
       break;
     case "magicWand":
       magicWandAt(p);
+      break;
+    case "moveLayer":
+      beginMoveLayer(p);
+      break;
+    case "rotateLayer":
+      beginRotateLayer(p);
       break;
     default:
       g = null;
@@ -161,6 +190,17 @@ export function moveToolGesture(p: Vec2): void {
       g.current = p;
       touch();
       break;
+    case "moveLayer":
+      g.current = p;
+      touch();
+      break;
+    case "rotateLayer": {
+      const rg = g as LayerRotateGesture;
+      rg.current = p;
+      rg.currentAngle = Math.atan2(p.y - rg.center.y, p.x - rg.center.x);
+      touch();
+      break;
+    }
   }
 }
 
@@ -169,6 +209,8 @@ export function endToolGesture(): void {
   if (g.kind === "select") finishSelect(g);
   else if (g.kind === "bone-create") finishBoneCreate(g);
   else if (g.kind === "shape") finishShape(g);
+  else if (g.kind === "moveLayer") finishMoveLayer(g);
+  else if (g.kind === "rotateLayer") finishRotateLayer(g);
   g = null;
   touch();
   scheduleAutoSave();
@@ -435,6 +477,75 @@ function finishShape(sg: ShapeGesture): void {
   // definir g = null, evitando um frame intermediário em que o desenho
   // definitivo e o preview do rascunho ficariam sobrepostos (fantasma/rastro
   // logo após soltar). Mantém consistência com finishSelect e finishBoneCreate.
+}
+
+/* ------------------------------------------------------------ mover / girar camada */
+
+function beginMoveLayer(p: Vec2): void {
+  const st = getState();
+  const layer = D.findLayer(st.doc, st.activeLayerId);
+  if (!layer) {
+    toast("Selecione uma camada para mover.", "warn");
+    g = null;
+    touch();
+    return;
+  }
+  const active = D.activeRasterOf(layer, st.frame);
+  if (!active.rasterId || !st.rasters.get(active.rasterId)) {
+    toast("A camada selecionada não tem desenho neste quadro.", "warn");
+    g = null;
+    touch();
+    return;
+  }
+  g = { kind: "moveLayer", layerId: layer.id, start: p, current: p };
+  touch();
+}
+
+function beginRotateLayer(p: Vec2): void {
+  const st = getState();
+  const layer = D.findLayer(st.doc, st.activeLayerId);
+  if (!layer) {
+    toast("Selecione uma camada para rotacionar.", "warn");
+    g = null;
+    touch();
+    return;
+  }
+  const active = D.activeRasterOf(layer, st.frame);
+  if (!active.rasterId || !st.rasters.get(active.rasterId)) {
+    toast("A camada selecionada não tem desenho neste quadro.", "warn");
+    g = null;
+    touch();
+    return;
+  }
+  const matrix = buildLayerMatrices(st.doc, st.frame, st.mode).get(layer.id) ?? IDENTITY;
+  const center = layer.pivot ? apply(matrix, layer.pivot) : { x: st.doc.width / 2, y: st.doc.height / 2 };
+  const startAngle = Math.atan2(p.y - center.y, p.x - center.x);
+  g = {
+    kind: "rotateLayer",
+    layerId: layer.id,
+    start: p,
+    current: p,
+    center,
+    startAngle,
+    currentAngle: startAngle,
+  };
+  touch();
+}
+
+function finishMoveLayer(mg: LayerMoveGesture): void {
+  const dx = mg.current.x - mg.start.x;
+  const dy = mg.current.y - mg.start.y;
+  if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+  moveLayer(mg.layerId, dx, dy);
+}
+
+function finishRotateLayer(rg: LayerRotateGesture): void {
+  let delta = rg.currentAngle - rg.startAngle;
+  while (delta > Math.PI) delta -= Math.PI * 2;
+  while (delta < -Math.PI) delta += Math.PI * 2;
+  const deg = (delta * 180) / Math.PI;
+  if (Math.abs(deg) < 0.5) return;
+  rotateLayer(rg.layerId, deg);
 }
 
 /* ------------------------------------------------------------ selection */

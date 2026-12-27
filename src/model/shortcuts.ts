@@ -25,6 +25,8 @@ export type ShortcutAction =
   | "bone"
   | "pivot"
   | "pan"
+  | "moveLayer"
+  | "rotateLayer"
   | "fitView"
   | "playPause"
   | "save"
@@ -65,6 +67,8 @@ export const SHORTCUT_DEFS: ShortcutDef[] = [
   { action: "bone", label: "Ossos", group: "Ferramentas" },
   { action: "pivot", label: "Pivô da parte", group: "Ferramentas" },
   { action: "pan", label: "Mover a tela", group: "Ferramentas" },
+  { action: "moveLayer", label: "Mover camada", group: "Ferramentas" },
+  { action: "rotateLayer", label: "Rotacionar camada", group: "Ferramentas" },
   { action: "fitView", label: "Ajustar à tela", group: "Comandos" },
   { action: "playPause", label: "Reproduzir / pausar", group: "Comandos" },
   { action: "save", label: "Salvar", group: "Comandos" },
@@ -87,6 +91,9 @@ export const DEFAULT_SHORTCUTS: ShortcutMap = {
   bone: "k",
   pivot: "j",
   pan: "h",
+  // "m" e "r" já estão em uso (varinha mágica / retângulo), então usam teclas não conflitantes.
+  moveLayer: "v",
+  rotateLayer: "o",
   fitView: "f",
   playPause: "space",
   save: "ctrl+s",

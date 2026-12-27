@@ -42,6 +42,8 @@ const TOOL_ACTIONS: ShortcutAction[] = [
   "bone",
   "pivot",
   "pan",
+  "moveLayer",
+  "rotateLayer",
 ];
 
 export default function App() {

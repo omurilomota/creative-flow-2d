@@ -19,9 +19,9 @@ import {
   type ExportKind,
   type McpPoseChannel,
   type McpStrokeParams,
-  type ProjectFile,
 } from "../store/store";
 import type { Easing } from "../model/types";
+import type { ProjectFile } from "../model/serialize";
 import { renderFrameToCanvas } from "../render/render";
 
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
@@ -111,7 +111,7 @@ const TOOLS: ToolHandler[] = [
       additionalProperties: false,
     },
     call: (params) => {
-      const p = params as McpStrokeParams | undefined;
+      const p = params as unknown as McpStrokeParams | undefined;
       if (!p) throw new Error("arguments é obrigatório.");
       if (typeof p.kind !== "string") throw new Error("O parâmetro 'kind' é obrigatório.");
       const validKinds: string[] = ["brush", "pencil", "eraser", "line", "rect", "circle"];
@@ -344,7 +344,7 @@ function renderFrameResult(p: { frame?: number; scale?: number } = {}): Json {
   const st = getState();
   const doc = st.doc;
   const duration = Math.max(1, doc.anim.duration);
-  const frame = Math.max(0, Math.min(duration - 1, Math.floor(Number.isFinite(p.frame) ? p.frame : st.frame)));
+  const frame = Math.max(0, Math.min(duration - 1, Math.floor(typeof p.frame === "number" && Number.isFinite(p.frame) ? p.frame : st.frame)));
   const scale =
     typeof p.scale === "number" && Number.isFinite(p.scale) && p.scale > 0 ? p.scale : 1;
   const canvas = renderFrameToCanvas(doc, st.rasters, frame, { scale });

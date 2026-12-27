@@ -9,8 +9,10 @@ import {
   Hand,
   Maximize,
   Minus,
+  Move,
   Pencil,
   Pipette,
+  RotateCcw,
   Square,
   SquareDashed,
   Wand,
@@ -42,6 +44,8 @@ const TOOLS: ToolDef[] = [
   { id: "bone", icon: Bone, label: "Ossos (criar, girar, mover)", groupStart: true },
   { id: "pivot", icon: Crosshair, label: "Pivô da parte", groupStart: true },
   { id: "pan", icon: Hand, label: "Mover a tela", groupStart: true },
+  { id: "moveLayer", icon: Move, label: "Mover camada", groupStart: true },
+  { id: "rotateLayer", icon: RotateCcw, label: "Rotacionar camada" },
 ];
 
 /** Etiqueta do atalho exibida sob o ícone (ex.: "B", "Ctrl+S", "—"). */

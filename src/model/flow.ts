@@ -20,7 +20,9 @@ export type ToolId =
   | "line"
   | "floodFill"
   | "colorPicker"
-  | "magicWand";
+  | "magicWand"
+  | "moveLayer"
+  | "rotateLayer";
 
 export const STEP_ORDER: StepId[] = ["art", "layers", "parts", "rig", "anim", "export"];
 
