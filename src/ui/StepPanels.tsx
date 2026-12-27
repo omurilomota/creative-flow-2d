@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   Bone,
+  ChevronLeft,
+  ChevronRight,
   ClipboardPaste,
   Copy,
   Crosshair,
@@ -20,6 +22,7 @@ import {
 import { cn } from "../utils/cn";
 import {
   addCelAtFrame,
+  addClipHere,
   applyDocSize,
   bindToBone,
   boneHasKeyNow,
@@ -35,7 +38,11 @@ import {
   exportSequence,
   exportSheet,
   getState,
+  goToClip,
   hasPoseClipboard,
+  nextClip,
+  prevClip,
+  removeClipAt,
   importImageFile,
   pastePose,
   recordCurrentPose,
@@ -74,6 +81,7 @@ import { getFlowStatus, jointForPartName, STEP_LABEL, STEP_TAGLINE } from "../mo
 import type { SheetLayout } from "../model/exportPlan";
 import { Btn, Divider, Hint, IconBtn, Kbd, Label, NumField, Panel, Seg, TextField, Toggle } from "./kit";
 import { LayersPanel } from "./LayersPanel";
+import { clipTint } from "./clipTint";
 import { renderFrameToCanvas, renderSheetToCanvas } from "../render/render";
 
 const PART_NAMES = ["Cabeça", "Tronco", "Braço esquerdo", "Braço direito", "Perna esquerda", "Perna direita"];
@@ -595,6 +603,95 @@ function RigPanel() {
 
 /* --------------------------------------------------------- 5. animação */
 
+/** Seletor de clipes: fatia a linha do tempo em ações nomeadas. */
+function ClipsPanel() {
+  const app = useApp();
+  const clips = app.doc.anim.clips;
+  const activeIndex = clips.findIndex((c) => app.frame >= c.startFrame && app.frame <= c.endFrame);
+
+  return (
+    <Panel
+      title="Clipes de ação"
+      icon={<Film size={13} />}
+      right={
+        <span className="text-[10.5px] tabular-nums font-mono text-dim">
+          {clips.length} {clips.length === 1 ? "clipe" : "clipes"}
+        </span>
+      }
+    >
+      <div className="flex items-center gap-1.5">
+        <IconBtn title="Clipe anterior" onClick={prevClip} disabled={clips.length === 0}>
+          <ChevronLeft size={14} />
+        </IconBtn>
+        <Btn
+          variant="solid"
+          className="flex-1"
+          onClick={() => addClipHere()}
+          title="Cria um clipe de 8 quadros começando no quadro atual"
+        >
+          <Plus size={13} />
+          Novo clipe
+        </Btn>
+        <IconBtn title="Próximo clipe" onClick={nextClip} disabled={clips.length === 0}>
+          <ChevronRight size={14} />
+        </IconBtn>
+      </div>
+
+      {clips.length === 0 ? (
+        <EmptyNote>
+          Nenhum clipe ainda. Posicione a linha do tempo no quadro desejado e clique em{" "}
+          <b className="text-ink">Novo clipe</b> para nomear a ação (idle, andar, soco…).
+        </EmptyNote>
+      ) : (
+        <div className="max-h-[176px] overflow-y-auto border-2 border-edge">
+          {clips.map((clip, i) => {
+            const tint = clipTint(i);
+            const active = i === activeIndex;
+            const frames = clip.endFrame - clip.startFrame + 1;
+            return (
+              <div
+                key={`${clip.name}-${clip.startFrame}-${i}`}
+                className={cn(
+                  "flex items-center gap-1.5 border-b border-edge2 px-1.5 py-1 last:border-b-0",
+                  active ? "bg-[#0a0a0a]" : "hover:bg-[#0a0a0a]",
+                )}
+              >
+                <span className={cn("h-2 w-2 shrink-0 rounded-none", tint.dot)} />
+                <button
+                  type="button"
+                  onClick={() => goToClip(i)}
+                  className="min-w-0 flex-1 text-left"
+                  title={`Ir para o quadro ${clip.startFrame} (início de “${clip.name}”)`}
+                >
+                  <div className={cn("truncate text-[11px] font-mono", active ? "text-accent" : "text-ink")}>
+                    {clip.name}
+                  </div>
+                  <div className="truncate text-[9.5px] tabular-nums font-mono text-dim">
+                    {clip.startFrame}–{clip.endFrame} · {frames}q{clip.loop ? " · loop" : ""}
+                  </div>
+                </button>
+                <IconBtn
+                  title={`Remover o clipe “${clip.name}”`}
+                  onClick={() => removeClipAt(i)}
+                >
+                  <Trash2 size={11} />
+                </IconBtn>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <Hint>
+        <span className="font-mono">
+          Clipes não apagam quadros: são faixas nomeadas sobre a mesma animação. O clipe ativo aparece
+          destacado e na faixa colorida da linha do tempo.
+        </span>
+      </Hint>
+    </Panel>
+  );
+}
+
 function AnimPanel() {
   const app = useApp();
   const doc = app.doc;
@@ -799,6 +896,8 @@ function AnimPanel() {
           </>
         )}
       </Panel>
+
+      <ClipsPanel />
 
       <Panel title="Configuração da animação" icon={<Activity size={13} />}>
         <div className="grid grid-cols-3 gap-1.5">

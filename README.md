@@ -113,7 +113,8 @@ scripts/
   "anim": {
     "fps": 12, "duration": 24, "loop": true,
     "tracks": [ { "boneId": "b_…", "keys": [ { "frame": 0, "dx": 0, "dy": 0,
-                   "rotation": 0, "scaleX": 1, "scaleY": 1 } ] } ]
+                   "rotation": 0, "scaleX": 1, "scaleY": 1 } ] } ],
+    "clips": [ { "name": "Idle", "startFrame": 0, "endFrame": 11, "loop": true } ] // ações nomeadas
   }
 }
 ```
@@ -240,6 +241,10 @@ acenar. Para percorrer o fluxo completo desde o início:
   quadro anterior a 30%, indicador de cels na linha do tempo, criação/remoção de cels.
 - Ossos e cels convivem no mesmo documento e na mesma reprodução (um cel de camada vinculada a
   osso também segue o osso).
+- **Clipes de ação**: fatias nomeadas da linha do tempo (`anim.clips`), com criação no quadro
+  atual, remoção, navegação (clipe anterior/próximo) e destaque colorido na régua. O exemplo
+  "Lutador de jogo de luta" traz 72 quadros a 12 fps em 8 clipes (Idle, Andar, socos, chutes,
+  Desviar e Golpe corpo a corpo), cada um começando e terminando na pose neutra.
 
 **UX**
 - Canvas como área principal; barra de ferramentas fixa e discreta; ferramentas padrão mudam
@@ -251,8 +256,16 @@ acenar. Para percorrer o fluxo completo desde o início:
   individualmente, com ações diretas: ex. "Seu personagem está pronto para receber um
   esqueleto", "A parte X ainda não segue nenhum osso", "Defina um pivô no ombro de Braço
   esquerdo antes de criar o movimento", "Separe a seleção em uma nova camada".
-- Avisos (toasts) discretos, no máximo dois, fora da área da arte; nenhuma janela modal além de
-  "Novo documento" e "Guia rápido" (aberto sob demanda).
+- **Tutorial "Artista Supremo"**: avatar SVG + balão de fala em 6 passos (desenhar → separar →
+  pivô → ossos → animar → exportar), com "Próximo", "Pular" e "Desativar dicas". Aparece só na
+  primeira abertura (preferência em `localStorage`) e pode ser reaberto pelo botão "Reabrir
+  tutorial".
+- **Atalhos configuráveis**: mapa de teclas no store (persistido em `localStorage`), editor com
+  captura de tecla, troca automática em caso de conflito e "Restaurar padrão". A tecla atual
+  aparece nos botões da barra de ferramentas e no indicador da ferramenta ativa no canvas
+  ("PINCEL", "OSSO", "MOVER TELA"…).
+- Avisos (toasts) discretos, no máximo dois, fora da área da arte; janelas modais apenas sob
+  demanda ("Novo documento", "Salvar como", "Atalhos" e "Guia rápido").
 - Tema escuro de baixo ruído visual, textos em português e rótulos sem jargão desnecessário.
 
 **Exportação**
@@ -263,7 +276,10 @@ acenar. Para percorrer o fluxo completo desde o início:
 - Nomes de arquivo normalizados (sem acentos/espaços).
 
 **Documento**
-- Salvamento/abertura local em `.cflow.json` (JSON legível com PNGs embutidos recortados).
+- Salvamento/abertura local em `.cflow.json` (JSON legível com PNGs embutidos recortados) e
+  `.cflow.zip` (pacote `doc.json` + `rasters/*.png`).
+- **Salvar como** com nome + formato, prévia do nome final e renomeação do documento (o `Ctrl+S`
+  seguinte usa o novo nome).
 - Normalização defensiva na abertura: referências a ossos inexistentes são removidas, ciclos de
   parentesco quebrados, ids duplicados regenerados, chaves fora da duração descartadas, valores
   fora de faixa limitados.
@@ -329,7 +345,7 @@ acenar. Para percorrer o fluxo completo desde o início:
 
 | Suíte | Resultado | Conteúdo |
 | --- | --- | --- |
-| `npm test` (Vitest, Node) | **45 / 45** | matemática afim; hierarquia e poses de ossos; deltas de camadas vinculadas; ciclos/pais ausentes; conversão doc↔local; amostragem de chaves (limites, espera, linear); camadas (criar, mover, excluir, marcar parte, pivô, vínculo); cels (semântica de espera); ossos (remover com reconexão, re-parentalizar sem mover, origem/ponta em coordenadas do doc); chaves (upsert, clamp, remoção, poda por duração, pose copy/paste); normalização/serialização (round-trip, doc inválido, reparos); plano de renderização (ordem, visibilidade, repouso x animação, cels, onion); layout de spritesheet; nomes de arquivo; CRC32; escritor ZIP (estrutura + `unzip -t` real); fluxo (status e sugestões); documento de demonstração |
+| `npm test` (Vitest, Node) | **60 / 60** | matemática afim; hierarquia e poses de ossos; deltas de camadas vinculadas; ciclos/pais ausentes; conversão doc↔local; amostragem de chaves (limites, espera, linear); camadas (criar, mover, excluir, marcar parte, pivô, vínculo); cels (semântica de espera); ossos (remover com reconexão, re-parentalizar sem mover, origem/ponta em coordenadas do doc); chaves (upsert, clamp, remoção, poda por duração, pose copy/paste); normalização/serialização (round-trip, doc inválido, reparos); plano de renderização (ordem, visibilidade, repouso x animação, cels, onion); layout de spritesheet; nomes de arquivo; CRC32; escritor ZIP (estrutura + `unzip -t` real); fluxo (status e sugestões); documento de demonstração; clipes de ação (normalização, ordenação, remoção, `getClipAtFrame`, round-trip e migração de arquivos antigos); atalhos (tokens, formatação, troca em conflito, sanitização) |
 | `scripts/smoke.mjs` (Playwright) | **30 / 30** | carregamento sem erros; mascote renderizado; reprodução avança quadros; pincel altera pixels; desfazer restaura; refazer reaplica; salvar com estrutura completa (6 camadas, 6 ossos, 6 trilhas, 30 chaves, 6 rasters); nova camada; reabrir restaura; spritesheet PNG+JSON (3232×3232, 24 quadros, 5×5, padding 8, fps 12, retângulos conferidos); PNG do quadro 640×640 com alfa 0 no canto e conteúdo opaco; sequência `.zip` com 24 PNGs nomeados e `unzip -t` sem erros; importar PNG como camada e desfazer; separar seleção cria camada e desfazer restaura; novo documento 640×640; zero erros de JavaScript |
 | `scripts/smoke-rig.mjs` (Playwright) | **14 / 14** | separar cabeça; pivô posicionado pelo clique (erro ≤ 1 px); sugestão "Criar osso no pivô"; osso criado e vinculado; arrasto cria osso filho e vincula parte; editar rotação grava chave; segunda pose em outro quadro; reprodução com ossos (quadro 10 → 18); pose animada difere do repouso; ativar quadro a quadro; desenhar cria cel no quadro correto (2 cels); trilha de cels na timeline; zero erros de JavaScript |
 

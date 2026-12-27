@@ -1,6 +1,6 @@
 # Animação
 
-Este documento explica como animar no Creative Flow 2D: chaves, quadros, easing, onion skin e quadro-a-quadro (cels). É a etapa 5 do fluxo (`5` no teclado).
+Este documento explica como animar no Creative Flow 2D: chaves, quadros, clipes de ação, easing, onion skin e quadro-a-quadro (cels). É a etapa 5 do fluxo (`5` no teclado).
 
 > Pré-requisito: tenha um esqueleto construído no modo Repouso (etapa 4). Leia [Esqueleto](./esqueleto.md) se ainda não montou o rig.
 
@@ -89,6 +89,43 @@ O **onion skin** exibe os quadros anterior e seguinte como imagens fantasma sobr
 4. Reproduza com `Espaço`.
 
 > No MVP, o foco é animação por ossos (cut-out). Quadro-a-quadro é feito desenhando diretamente nos quadros da linha do tempo.
+
+---
+
+## Clipes de ação
+
+Um **clipe** é uma faixa nomeada da linha do tempo (ex.: *Idle*, *Andar*, *Soco direita*). Clipes
+**não apagam quadros**: eles apenas marcam trechos da mesma animação para organizar o trabalho e
+exportar/revisar uma ação por vez.
+
+- Abra a etapa **Animação** (tecla `5`) e use o painel **Clipes de ação**.
+- **Novo clipe** cria um clipe de 8 quadros começando no quadro atual; ajuste a duração depois
+  mudando a duração da animação (os clipes são revalidados automaticamente).
+- Clique em um clipe para pular ao primeiro quadro dele; as setas do painel percorrem os clipes.
+- O clipe que contém o quadro atual fica destacado no painel e na **faixa colorida** da régua da
+  linha do tempo (cada ação tem sua cor e um `↻` quando é loop).
+- Remover um clipe não toca nas chaves, nos cels nem nos rasters.
+
+### Exemplo: lutador de jogo de luta
+
+O exemplo **Exemplos → Lutador de jogo de luta** traz 72 quadros a 12 fps já fatiados em 8 clipes:
+
+| Clipe | Quadros |
+|-------|---------|
+| Idle | 0–11 |
+| Andar | 12–23 |
+| Soco direita | 24–31 |
+| Soco esquerda | 32–39 |
+| Chute direita | 40–47 |
+| Chute esquerda | 48–55 |
+| Desviar | 56–63 |
+| Golpe corpo a corpo | 64–71 |
+
+Cada ação começa e termina na pose neutra, então dá para posicionar a cabeça de reprodução em
+qualquer fronteira e tocar o clipe isolado sem "pulo".
+
+> Os clipes são gravados no documento (`anim.clips`) e passam pela normalização na abertura: nomes
+> são aparados, quadros ficam limitados à duração e a lista é ordenada.
 
 ---
 

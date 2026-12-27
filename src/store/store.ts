@@ -4,7 +4,7 @@
  * a raster canvas is cloned before it is modified, so snapshots stay intact.
  */
 import { useSyncExternalStore } from "react";
-import type { Doc, Easing, Pose, RasterId, Rect } from "../model/types";
+import type { AnimationClip, Doc, Easing, Pose, RasterId, Rect } from "../model/types";
 import { DEFAULT_EASING, isEasing, LIMITS } from "../model/types";
 import * as D from "../model/document";
 import {
@@ -1457,6 +1457,100 @@ export function setDuration(v: number): void {
   reconcile();
   touch();
   scheduleAutoSave();
+}
+
+/* ------------------------------------------------------- clipes de ação */
+
+/** Clipes do documento atual (já ordenados por quadro inicial). */
+export function clips(): readonly AnimationClip[] {
+  return s.doc.anim.clips;
+}
+
+/** Clipe que contém o quadro atual, se houver. */
+export function clipAtFrame(frame = s.frame): AnimationClip | undefined {
+  return D.getClipAtFrame(s.doc, frame);
+}
+
+/** Nome livre para um clipe novo ("Clipe 1", "Clipe 2"…). */
+function nextClipName(): string {
+  const used = new Set(s.doc.anim.clips.map((c) => c.name));
+  for (let i = 1; i < 1000; i++) {
+    const name = `Clipe ${i}`;
+    if (!used.has(name)) return name;
+  }
+  return `Clipe ${Date.now()}`;
+}
+
+/**
+ * Cria um clipe a partir do quadro atual (8 quadros por padrão), sem passar do
+ * fim da animação. Devolve o clipe criado.
+ */
+export function addClipHere(name = nextClipName(), length = 8): AnimationClip | null {
+  const last = s.doc.anim.duration - 1;
+  const start = Math.max(0, Math.min(last, s.frame));
+  const end = Math.max(start, Math.min(last, start + Math.max(0, Math.round(length)) - 1));
+  pushHistory();
+  let created: AnimationClip | null = null;
+  try {
+    created = D.addClip(s.doc, { name, startFrame: start, endFrame: end, loop: false });
+  } catch {
+    toast("Não foi possível criar o clipe.", "warn");
+    s.past.pop();
+    return null;
+  }
+  touch();
+  scheduleAutoSave();
+  toast(`Clipe “${created.name}” criado (quadros ${created.startFrame}–${created.endFrame}).`);
+  return created;
+}
+
+/** Remove o clipe no índice informado (na ordem da linha do tempo). */
+export function removeClipAt(index: number): void {
+  const clip = D.getClip(s.doc, index);
+  if (!clip) return;
+  pushHistory();
+  D.removeClip(s.doc, index);
+  touch();
+  scheduleAutoSave();
+  toast(`Clipe “${clip.name}” removido.`);
+}
+
+/** Renomeia o clipe no índice (mantém o quadro inicial/final). */
+export function renameClipAt(index: number, name: string): void {
+  const clip = D.getClip(s.doc, index);
+  if (!clip) return;
+  const clean = name.replace(/\s+/g, " ").trim().slice(0, 60);
+  if (!clean || clean === clip.name) return;
+  pushHistory();
+  clip.name = clean;
+  touch();
+  scheduleAutoSave();
+}
+
+/** Vai para o primeiro quadro do clipe e seleciona o boneco no quadro dele. */
+export function goToClip(index: number): void {
+  const clip = D.getClip(s.doc, index);
+  if (!clip) return;
+  stopPlayback();
+  setFrame(clip.startFrame);
+}
+
+/** Próximo clipe (cicla) — usado pelos controles do painel de animação. */
+export function nextClip(): void {
+  const list = s.doc.anim.clips;
+  if (list.length === 0) return;
+  const current = list.findIndex((c) => s.frame >= c.startFrame && s.frame <= c.endFrame);
+  const next = (current + 1) % list.length;
+  goToClip(next < 0 ? 0 : next);
+}
+
+/** Clipe anterior (cicla). */
+export function prevClip(): void {
+  const list = s.doc.anim.clips;
+  if (list.length === 0) return;
+  const current = list.findIndex((c) => s.frame >= c.startFrame && s.frame <= c.endFrame);
+  const prev = current <= 0 ? list.length - 1 : current - 1;
+  goToClip(prev);
 }
 
 export function setLoop(v: boolean): void {
